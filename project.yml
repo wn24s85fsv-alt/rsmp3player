@@ -12,9 +12,10 @@ targets:
       path: MP3Player/Info.plist
       properties:
         CFBundleDisplayName: MP3 Player
-        CFBundleShortVersionString: "3.1"
+        CFBundleShortVersionString: "3.2"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
+        UpdateBaseURL: "$(UPDATE_BASE_URL)"
         UIBackgroundModes: [audio]
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
@@ -25,5 +26,6 @@ targets:
         DEVELOPMENT_TEAM: ""                              # deine Team-ID eintragen
         CODE_SIGN_STYLE: Automatic
         CURRENT_PROJECT_VERSION: "1"
+        UPDATE_BASE_URL: ""
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"

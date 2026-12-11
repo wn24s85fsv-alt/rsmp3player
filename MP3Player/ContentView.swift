@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var player: Player
+    @EnvironmentObject private var updater: Updater
     @Environment(\.scenePhase) private var scenePhase
     @State private var showPlayer = false
     @State private var showSettings = false
@@ -20,8 +21,12 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showPlayer) { PlayerView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .task { await updater.check() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { player.reload() }
+            if phase == .active {
+                player.reload()
+                Task { await updater.check() }
+            }
         }
     }
 }
@@ -30,6 +35,7 @@ struct ContentView: View {
 
 struct HomeView: View {
     @EnvironmentObject private var player: Player
+    @EnvironmentObject private var updater: Updater
     @Binding var showSettings: Bool
 
     private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
@@ -67,7 +73,14 @@ struct HomeView: View {
         .background(ThemeBackground())
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                Button { showSettings = true } label: {
+                    Image(systemName: "gearshape")
+                        .overlay(alignment: .topTrailing) {
+                            if updater.updateAvailable {
+                                Circle().fill(Color.red).frame(width: 8, height: 8).offset(x: 3, y: -2)
+                            }
+                        }
+                }
             }
         }
         .toolbarBackground(.hidden, for: .navigationBar)

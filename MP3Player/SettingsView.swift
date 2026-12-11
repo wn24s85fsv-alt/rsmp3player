@@ -9,13 +9,42 @@ struct SettingsView: View {
     @EnvironmentObject private var themes: ThemeStore
     @EnvironmentObject private var player: Player
     @EnvironmentObject private var eq: EqualizerStore
+    @EnvironmentObject private var updater: Updater
     @Environment(\.dismiss) private var dismiss
     @State private var themesOpen = false
+    @State private var updatesOpen = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
+                    // Updates (dropdown)
+                    VStack(spacing: 0) {
+                        Button {
+                            withAnimation(plop) { updatesOpen.toggle() }
+                        } label: {
+                            SettingsRow(icon: "arrow.down.circle", title: "Updates", value: updater.summary) {
+                                HStack(spacing: 8) {
+                                    if updater.updateAvailable {
+                                        Circle().fill(Color.red).frame(width: 8, height: 8)
+                                    }
+                                    Image(systemName: "chevron.down")
+                                        .font(.footnote.weight(.semibold))
+                                        .rotationEffect(.degrees(updatesOpen ? 180 : 0))
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+
+                        if updatesOpen {
+                            UpdateDropdown()
+                                .transition(.asymmetric(
+                                    insertion: .scale(scale: 0.6, anchor: .top).combined(with: .opacity),
+                                    removal: .scale(scale: 0.9, anchor: .top).combined(with: .opacity)))
+                        }
+                    }
+                    .themedSurface(cornerRadius: 20)
+
                     // Themes (dropdown)
                     VStack(spacing: 0) {
                         Button {
@@ -88,6 +117,77 @@ struct SettingsRow<Accessory: View>: View {
         }
         .padding(16)
         .contentShape(Rectangle())
+    }
+}
+
+// MARK: - Update dropdown
+
+private struct UpdateDropdown: View {
+    @EnvironmentObject private var updater: Updater
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Divider().opacity(0.4)
+
+            HStack {
+                Text("Installed")
+                Spacer()
+                Text("\(updater.currentVersion) (Build \(updater.currentBuild))").foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+
+            switch updater.state {
+            case .available(let build, let version):
+                HStack {
+                    Text("Available")
+                    Spacer()
+                    Text("\(version) (Build \(build))").foregroundStyle(.secondary)
+                }
+                .font(.subheadline)
+                Button {
+                    updater.install()
+                } label: {
+                    Label("Install update", systemImage: "arrow.down.to.line")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                Text("iOS asks to install, then the app closes and updates. Your music and settings stay.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            case .upToDate:
+                Label("You have the latest version.", systemImage: "checkmark.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            case .notConfigured:
+                Text("One-tap updates aren't set up yet. Add the signing secrets to the GitHub repo to turn them on.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            case .failed:
+                Text("Couldn't reach the update server. Check your connection.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            case .idle, .checking:
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Checking for updates…").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+
+            Button {
+                Task { await updater.check() }
+            } label: {
+                Label("Check now", systemImage: "arrow.clockwise")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            .disabled(updater.state == .checking)
+        }
+        .padding(16)
+        .padding(.leading, 36)
+        .animation(plop, value: updater.state)
     }
 }
 

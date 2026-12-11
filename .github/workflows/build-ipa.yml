@@ -5,10 +5,26 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: macos-15-intel
     timeout-minutes: 30
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
+    env:
+      P12_BASE64: ${{ secrets.P12_BASE64 }}
+      P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+      PROVISION_BASE64: ${{ secrets.PROVISION_BASE64 }}
+      BUNDLE_ID_OVERRIDE: ${{ vars.BUNDLE_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -18,14 +34,55 @@ jobs:
           if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
           xcodebuild -version
 
+      - name: Set up signing (only if secrets are present)
+        id: signing
+        run: |
+          if [ -z "$P12_BASE64" ] || [ -z "$PROVISION_BASE64" ]; then
+            echo "No signing secrets: building unsigned IPA."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "BUNDLE_ID=com.example.mp3player" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          # Certificate → temporary keychain
+          KC="$RUNNER_TEMP/signing.keychain-db"
+          KC_PW=$(uuidgen)
+          echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KC_PW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KC_PW" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KC" > /dev/null
+          IDENTITY=$(security find-identity -v -p codesigning "$KC" | grep -m1 -oE '[0-9A-F]{40}')
+          if [ -z "$IDENTITY" ]; then echo "::error::No signing identity in the .p12 (wrong password?)"; exit 1; fi
+
+          # Provisioning profile → bundle ID + entitlements
+          echo "$PROVISION_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
+          APPID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")
+          BUNDLE="${APPID#*.}"
+          if [ -n "$BUNDLE_ID_OVERRIDE" ]; then BUNDLE="$BUNDLE_ID_OVERRIDE"; fi
+          if [[ "$BUNDLE" == *"*"* ]]; then BUNDLE="com.$(echo "$TEAM" | tr "[:upper:]" "[:lower:]").rsmp3player"; fi
+          /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$RUNNER_TEMP/profile.plist" > "$RUNNER_TEMP/entitlements.plist"
+          /usr/libexec/PlistBuddy -c "Set :application-identifier $TEAM.$BUNDLE" "$RUNNER_TEMP/entitlements.plist"
+
+          echo "Signing as $BUNDLE (team $TEAM)"
+          echo "BUNDLE_ID=$BUNDLE" >> "$GITHUB_ENV"
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build (unsigned)
+      - name: Build
         run: |
+          OWNER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          REPO="${GITHUB_REPOSITORY#*/}"
           xcodebuild \
             -project MP3Player.xcodeproj \
             -target MP3Player \
@@ -36,6 +93,8 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            UPDATE_BASE_URL="https://$OWNER.github.io/$REPO" \
             build
 
       - name: Check Info.plist
@@ -44,6 +103,14 @@ jobs:
           for k in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace UIBackgroundModes; do
             plutil -extract $k raw -o - build/Release-iphoneos/MP3Player.app/Info.plist >/dev/null 2>&1 || { echo "MISSING $k"; exit 1; }
           done
+
+      - name: Sign app
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          APP=build/Release-iphoneos/MP3Player.app
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$APP/embedded.mobileprovision"
+          codesign --force --sign "$SIGN_IDENTITY" --entitlements "$RUNNER_TEMP/entitlements.plist" --timestamp=none "$APP"
+          codesign --verify --verbose "$APP"
 
       - name: Package IPA
         run: |
@@ -55,3 +122,60 @@ jobs:
         with:
           name: MP3Player-ipa
           path: MP3Player.ipa
+
+      - name: Prepare update site
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          OWNER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          BASE="https://$OWNER.github.io/${GITHUB_REPOSITORY#*/}"
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/Release-iphoneos/MP3Player.app/Info.plist)
+          BUILD=${{ github.run_number }}
+          mkdir -p site
+          cp MP3Player.ipa site/
+          cat > site/manifest.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>items</key><array><dict>
+            <key>assets</key><array><dict>
+              <key>kind</key><string>software-package</string>
+              <key>url</key><string>$BASE/MP3Player.ipa?b=$BUILD</string>
+            </dict></array>
+            <key>metadata</key><dict>
+              <key>bundle-identifier</key><string>$BUNDLE_ID</string>
+              <key>bundle-version</key><string>$VERSION</string>
+              <key>kind</key><string>software</string>
+              <key>title</key><string>MP3 Player</string>
+            </dict>
+          </dict></array></dict></plist>
+          EOF
+          echo "{\"build\": $BUILD, \"version\": \"$VERSION\"}" > site/version.json
+          ENC=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$BASE/manifest.plist")
+          cat > site/index.html <<EOF
+          <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>MP3 Player</title>
+          <body style="font-family:-apple-system;background:#000;color:#fff;text-align:center;padding:80px 20px">
+          <h2>MP3 Player $VERSION (Build $BUILD)</h2>
+          <p><a style="color:#fff;font-size:20px" href="itms-services://?action=download-manifest&url=$ENC">Install</a></p>
+          </body>
+          EOF
+          cat site/version.json
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.signing.outputs.signed == 'true'
+        with:
+          path: site
+
+      - name: Clean up keychain
+        if: always() && steps.signing.outputs.signed == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
