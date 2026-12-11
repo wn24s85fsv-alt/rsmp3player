@@ -7,11 +7,18 @@ struct ContentView: View {
     @State private var showPlayer = false
     @State private var showSettings = false
     @State private var showWelcome = true
+    @State private var showStats = false
+    @State private var path: [Playlist] = []
+    @State private var lastHold = Date.distantPast
 
     var body: some View {
         ZStack {
-            NavigationStack {
-                HomeView()
+            NavigationStack(path: $path) {
+                HomeView(onHold: openStats) { playlist in
+                    // a 3-second hold that started on a cover shouldn't also open it
+                    guard Date().timeIntervalSince(lastHold) > 1 else { return }
+                    path.append(playlist)
+                }
                     .navigationDestination(for: Playlist.self) { playlist in
                         PlaylistView(playlist: playlist) { showPlayer = true }
                     }
@@ -31,9 +38,11 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showPlayer) { PlayerView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .fullScreenCover(isPresented: $showStats) { StatsView() }
         .onShake { openSettings() }
         .task { await updater.check() }
         .onChange(of: scenePhase) { _, phase in
+            player.stats.setForeground(phase == .active)
             if phase == .active {
                 player.reload()
                 Task { await updater.check() }
@@ -41,9 +50,17 @@ struct ContentView: View {
         }
     }
 
+    /// Hidden stats screen: hold anywhere on the home screen for 3 seconds.
+    private func openStats() {
+        guard !showWelcome, !showSettings, !showPlayer else { return }
+        lastHold = Date()
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        showStats = true
+    }
+
     /// Settings are only reachable by shaking the iPhone.
     private func openSettings() {
-        guard !showWelcome, !showSettings else { return }
+        guard !showWelcome, !showSettings, !showStats else { return }
         if showPlayer {
             showPlayer = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showSettings = true }
@@ -57,6 +74,8 @@ struct ContentView: View {
 
 struct HomeView: View {
     @EnvironmentObject private var player: Player
+    let onHold: () -> Void
+    let onOpen: (Playlist) -> Void
 
     private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
 
@@ -65,7 +84,7 @@ struct HomeView: View {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 16) {
                     ForEach(player.playlists) { playlist in
-                        NavigationLink(value: playlist) {
+                        Button { onOpen(playlist) } label: {
                             CoverTile(playlist: playlist)
                         }
                         .buttonStyle(.plain)
@@ -76,6 +95,8 @@ struct HomeView: View {
             }
             .refreshable { player.reload() }
         }
+        .contentShape(Rectangle())
+        .simultaneousGesture(LongPressGesture(minimumDuration: 3).onEnded { _ in onHold() })
         .background(ThemeBackground())
         .toolbar(.hidden, for: .navigationBar)
     }

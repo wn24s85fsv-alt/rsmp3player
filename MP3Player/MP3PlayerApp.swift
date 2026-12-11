@@ -22,6 +22,7 @@ struct MP3PlayerApp: App {
                 .environmentObject(equalizer)
                 .environmentObject(updater)
                 .environmentObject(player.crossfade)
+                .environmentObject(player.stats)
                 .preferredColorScheme(.dark)
                 .tint(.white)
         }

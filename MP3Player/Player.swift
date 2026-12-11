@@ -74,6 +74,9 @@ final class Player: NSObject, ObservableObject {
 
     // Crossfade
     let crossfade = CrossfadeSettings()
+    // Listening stats
+    let stats = StatsStore()
+    private var lastTick = Date()
     private struct Fade { let from: Int; let length: TimeInterval }
     private var fade: Fade?
     private var fadeTimer: AnyCancellable?
@@ -103,8 +106,13 @@ final class Player: NSObject, ObservableObject {
         Timer.publish(every: 0.25, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
-                guard let self, self.isPlaying else { return }
+                guard let self else { return }
+                let now = Date()
+                let dt = min(now.timeIntervalSince(self.lastTick), 1)
+                self.lastTick = now
+                guard self.isPlaying else { return }
                 self.currentTime = self.nodeTime
+                self.stats.listened(dt)
                 self.checkCrossfade()
             }
             .store(in: &bag)
@@ -218,7 +226,13 @@ final class Player: NSObject, ObservableObject {
         current = track
         duration = file.map { Double($0.length) / $0.processingFormat.sampleRate } ?? 0
         currentTime = 0
+        stats.begin(key: statsKey(track), title: track.title,
+                    playlist: currentPlaylist?.name ?? "", duration: duration)
         loadInfo(for: track)
+    }
+
+    func statsKey(_ track: Track) -> String {
+        track.url.path.replacingOccurrences(of: root.path + "/", with: "")
     }
 
     private func schedule(_ i: Int, from frame: AVAudioFramePosition) {
@@ -330,6 +344,10 @@ final class Player: NSObject, ObservableObject {
             guard let self, !Task.isCancelled, self.current?.url == url else { return }
             if let t = meta.title, !t.isEmpty { self.title = t }
             self.artist = meta.artist
+            if let current = self.current {
+                self.stats.updateInfo(key: self.statsKey(current), title: meta.title,
+                                      artist: meta.artist, album: meta.album)
+            }
             if let art = meta.artwork { self.artwork = art }
             if self.lyrics == nil, let text = meta.lyrics, !text.isEmpty {
                 let parsed = Lyrics.parse(text)
@@ -397,6 +415,7 @@ final class Player: NSObject, ObservableObject {
     }
 
     func next(auto: Bool = false) {
+        if !auto { stats.markSkipIfNeeded() }
         if let track = upcoming(auto: auto) {
             play(track)
         } else if auto {
@@ -408,6 +427,7 @@ final class Player: NSObject, ObservableObject {
         let list = queue
         guard !list.isEmpty else { return }
         if currentTime > 3 { seek(to: 0); return }
+        stats.markSkipIfNeeded()
         guard let current, let i = list.firstIndex(of: current) else { play(list[0]); return }
         play(list[i > 0 ? i - 1 : list.count - 1])
     }
@@ -524,6 +544,7 @@ final class Player: NSObject, ObservableObject {
 struct TrackMetadata {
     var title: String?
     var artist: String?
+    var album: String?
     var artwork: UIImage?
     var lyrics: String?
 
@@ -537,6 +558,8 @@ struct TrackMetadata {
                 meta.title = try? await item.load(.stringValue)
             case .commonKeyArtist?:
                 meta.artist = try? await item.load(.stringValue)
+            case .commonKeyAlbumName?:
+                meta.album = try? await item.load(.stringValue)
             case .commonKeyArtwork?:
                 if let data = try? await item.load(.dataValue) {
                     meta.artwork = ImageTools.downsample(data: data, maxPixel: 1200)
