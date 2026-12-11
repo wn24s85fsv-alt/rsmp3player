@@ -10,11 +10,14 @@ struct ContentView: View {
     @State private var showStats = false
     @State private var path: [Playlist] = []
     @State private var lastHold = Date.distantPast
+    @State private var showFun = false
+    @State private var funIntro = false
+    @State private var knockoutBlur: CGFloat = 0
 
     var body: some View {
         ZStack {
             NavigationStack(path: $path) {
-                HomeView(onHold: openStats) { playlist in
+                HomeView(onHold: openStats, onTripleTap: startFun) { playlist in
                     // a 3-second hold that started on a cover shouldn't also open it
                     guard Date().timeIntervalSince(lastHold) > 1 else { return }
                     path.append(playlist)
@@ -28,8 +31,24 @@ struct ContentView: View {
                     MiniPlayer { showPlayer = true }
                 }
             }
-            .blur(radius: showWelcome ? 24 : 0)
-            .allowsHitTesting(!showWelcome)
+            .blur(radius: showWelcome ? 24 : knockoutBlur)
+            .opacity(showFun ? 0 : 1)
+            .allowsHitTesting(!showWelcome && !showFun && !funIntro)
+
+            if showFun {
+                FunView {
+                    withAnimation(.easeInOut(duration: 0.5)) { showFun = false }
+                }
+                .transition(.opacity)
+            }
+
+            if funIntro {
+                KnockoutIntro(backgroundBlur: $knockoutBlur) {
+                    showFun = true
+                } onFinish: {
+                    funIntro = false
+                }
+            }
 
             if showWelcome {
                 WelcomeOverlay(isShowing: $showWelcome)
@@ -48,6 +67,12 @@ struct ContentView: View {
                 Task { await updater.check() }
             }
         }
+    }
+
+    /// Hidden fun screen: triple-tap the home screen.
+    private func startFun() {
+        guard !showWelcome, !funIntro, !showFun, !showSettings, !showPlayer, !showStats else { return }
+        funIntro = true
     }
 
     /// Hidden stats screen: hold anywhere on the home screen for 3 seconds.
@@ -75,6 +100,7 @@ struct ContentView: View {
 struct HomeView: View {
     @EnvironmentObject private var player: Player
     let onHold: () -> Void
+    let onTripleTap: () -> Void
     let onOpen: (Playlist) -> Void
 
     private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
@@ -97,6 +123,7 @@ struct HomeView: View {
         }
         .contentShape(Rectangle())
         .simultaneousGesture(LongPressGesture(minimumDuration: 3).onEnded { _ in onHold() })
+        .simultaneousGesture(TapGesture(count: 3).onEnded { onTripleTap() })
         .background(ThemeBackground())
         .toolbar(.hidden, for: .navigationBar)
     }

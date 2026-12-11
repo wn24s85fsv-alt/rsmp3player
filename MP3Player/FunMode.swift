@@ -1,0 +1,188 @@
+import SwiftUI
+
+/// Hidden screen reached by triple-tapping the home screen. Contents to come.
+struct FunView: View {
+    let onBack: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ThemeBackground()
+
+            Button(action: onBack) {
+                Image(systemName: "arrow.left")
+                    .font(.title3.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .themedSurface(cornerRadius: 22)
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, 16)
+            .padding(.top, 8)
+        }
+    }
+}
+
+/// "Knocked out" → darkness → heart confetti → "have fun!!!" → wake up.
+struct KnockoutIntro: View {
+    /// Blur applied to the app behind the overlay.
+    @Binding var backgroundBlur: CGFloat
+    /// Called while the screen is fully black: swap in the new screen behind it.
+    let onDark: () -> Void
+    let onFinish: () -> Void
+
+    @State private var lids: CGFloat = 0          // 0 = eyes open, 1 = closed
+    @State private var dim: Double = 0
+    @State private var showConfetti = false
+    @State private var reveal: CGFloat = 0
+    @State private var textOpacity: Double = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let h = geo.size.height
+            ZStack {
+                Color.black.opacity(dim)
+
+                // Eyelids with soft edges
+                VStack(spacing: 0) {
+                    Rectangle().fill(Color.black)
+                        .frame(height: max(0, h / 2 * lids) + 60)
+                        .offset(y: -60)
+                    Spacer(minLength: 0)
+                    Rectangle().fill(Color.black)
+                        .frame(height: max(0, h / 2 * lids) + 60)
+                        .offset(y: 60)
+                }
+                .blur(radius: 28)
+
+                if showConfetti {
+                    HeartConfetti()
+                }
+
+                Text("have fun!!!")
+                    .font(.system(size: 42, weight: .light, design: .serif))
+                    .italic()
+                    .tracking(1.5)
+                    .foregroundStyle(
+                        LinearGradient(colors: [.pink, .orange, .yellow, .mint, .cyan, .purple],
+                                       startPoint: .leading, endPoint: .trailing)
+                    )
+                    .mask(alignment: .leading) {
+                        GeometryReader { g in
+                            LinearGradient(stops: [.init(color: .black, location: 0),
+                                                   .init(color: .black, location: 0.75),
+                                                   .init(color: .clear, location: 1)],
+                                           startPoint: .leading, endPoint: .trailing)
+                                .frame(width: g.size.width * 1.4 * reveal)
+                        }
+                    }
+                    .opacity(textOpacity)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .ignoresSafeArea()
+        .task { await run() }
+    }
+
+    private func wait(_ seconds: Double) async {
+        try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+    }
+
+    private func run() async {
+        // Getting knocked out: heavy blinking, vision blurs, then darkness
+        withAnimation(.easeIn(duration: 0.8)) { lids = 0.6; dim = 0.35; backgroundBlur = 6 }
+        await wait(0.85)
+        withAnimation(.easeOut(duration: 0.4)) { lids = 0.25; dim = 0.15 }
+        await wait(0.45)
+        withAnimation(.easeIn(duration: 0.5)) { lids = 0.85; dim = 0.55; backgroundBlur = 12 }
+        await wait(0.55)
+        withAnimation(.easeOut(duration: 0.35)) { lids = 0.55; dim = 0.4 }
+        await wait(0.4)
+        withAnimation(.easeIn(duration: 1.0)) { lids = 1.1; dim = 1; backgroundBlur = 20 }
+        await wait(1.3)
+
+        // Darkness: swap the screen behind, then the hearts
+        onDark()
+        backgroundBlur = 0
+        showConfetti = true
+        await wait(1.0)
+
+        // "have fun!!!" sweeps in from left to right, then fades away
+        textOpacity = 1
+        withAnimation(.easeInOut(duration: 1.4)) { reveal = 1 }
+        await wait(2.6)
+        withAnimation(.easeInOut(duration: 0.9)) { textOpacity = 0 }
+        await wait(1.0)
+
+        // Waking up into the new screen
+        withAnimation(.easeInOut(duration: 1.3)) { lids = 0; dim = 0 }
+        await wait(1.4)
+        onFinish()
+    }
+}
+
+/// Small colourful hearts bursting from the bottom corners.
+struct HeartConfetti: View {
+    private struct Particle {
+        let x, y, vx, vy, spin, rotation, size, delay: Double
+        let color: Color
+    }
+
+    @State private var particles: [Particle] = []
+    @State private var start = Date()
+    private let gravity = 900.0
+    private let colors: [Color] = [.pink, .red, .orange, .yellow, .mint, .cyan, .blue, .purple]
+
+    var body: some View {
+        GeometryReader { geo in
+            TimelineView(.animation) { timeline in
+                Canvas { ctx, _ in
+                    let t = timeline.date.timeIntervalSince(start)
+                    let heart = ctx.resolve(Image(systemName: "heart.fill"))
+                    for p in particles {
+                        let age = t - p.delay
+                        guard age >= 0 else { continue }
+                        let x = p.x + p.vx * age
+                        let y = p.y + p.vy * age + 0.5 * gravity * age * age
+                        let alpha = min(1, max(0, 3.6 - age))
+                        guard alpha > 0 else { continue }
+                        ctx.drawLayer { layer in
+                            layer.opacity = alpha
+                            layer.translateBy(x: x, y: y)
+                            layer.rotate(by: .radians(p.rotation + p.spin * age))
+                            var tinted = heart
+                            tinted.shading = .color(p.color)
+                            layer.draw(tinted, in: CGRect(x: -p.size / 2, y: -p.size / 2, width: p.size, height: p.size))
+                        }
+                    }
+                }
+            }
+            .onAppear {
+                start = Date()
+                particles = makeParticles(in: geo.size)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func makeParticles(in size: CGSize) -> [Particle] {
+        var result: [Particle] = []
+        for side in [0.0, 1.0] {
+            for _ in 0..<80 {
+                // Left corner shoots up-right, right corner up-left, with a wide spread
+                let angle = Double.random(in: 15...80) * .pi / 180
+                let speed = Double.random(in: 650...1400)
+                let direction = side == 0 ? 1.0 : -1.0
+                result.append(Particle(
+                    x: side * size.width,
+                    y: size.height + 10,
+                    vx: cos(angle) * speed * direction,
+                    vy: -sin(angle) * speed,
+                    spin: Double.random(in: -6...6),
+                    rotation: Double.random(in: -0.6...0.6),
+                    size: Double.random(in: 9...18),
+                    delay: Double.random(in: 0...0.7),
+                    color: colors.randomElement() ?? .pink))
+            }
+        }
+        return result
+    }
+}
