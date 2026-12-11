@@ -12,6 +12,8 @@ targets:
       path: MP3Player/Info.plist
       properties:
         CFBundleDisplayName: MP3 Player
+        CFBundleShortVersionString: "2.0"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
         UIFileSharingEnabled: true
@@ -26,5 +28,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.mp3player   # anpassen
         DEVELOPMENT_TEAM: ""                              # deine Team-ID eintragen
         CODE_SIGN_STYLE: Automatic
+        CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"

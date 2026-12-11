@@ -29,7 +29,15 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build
+
+      - name: Check Info.plist
+        run: |
+          plutil -p build/Release-iphoneos/MP3Player.app/Info.plist
+          for k in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace UIBackgroundModes CFBundleDocumentTypes; do
+            plutil -extract $k raw -o - build/Release-iphoneos/MP3Player.app/Info.plist >/dev/null 2>&1 || { echo "MISSING $k"; exit 1; }
+          done
 
       - name: Package IPA
         run: |

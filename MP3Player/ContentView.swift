@@ -1,67 +1,80 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var player: Player
     @Environment(\.scenePhase) private var scenePhase
-    @State private var showImporter = false
+    @State private var showNewPlaylist = false
+    @State private var newPlaylistName = ""
 
     var body: some View {
         NavigationStack {
-            Group {
-                if player.tracks.isEmpty {
-                    ContentUnavailableView(
-                        "Keine Musik",
-                        systemImage: "music.note",
-                        description: Text("Tippe auf +, oder lege MP3s in der Dateien-App unter „Auf meinem iPhone › MP3 Player“ ab.")
-                    )
-                } else {
-                    List {
-                        ForEach(player.tracks) { track in
-                            Button { player.play(track) } label: {
-                                HStack {
-                                    Text(track.title)
-                                        .lineLimit(1)
-                                        .foregroundStyle(track == player.current ? Color.accentColor : .primary)
-                                    Spacer()
-                                    if track == player.current {
-                                        Image(systemName: player.isPlaying ? "speaker.wave.2.fill" : "speaker.fill")
-                                            .foregroundStyle(Color.accentColor)
-                                    }
-                                }
-                            }
-                        }
-                        .onDelete(perform: player.delete)
+            List {
+                Section {
+                    NavigationLink {
+                        TrackListView(title: "Alle Titel", folder: nil)
+                    } label: {
+                        Label("Alle Titel", systemImage: "music.note.list")
+                            .badge(player.allTracks.count)
                     }
-                    .listStyle(.plain)
+                }
+
+                Section("Playlists") {
+                    if player.playlists.isEmpty {
+                        Text("Noch keine Playlists. Tippe oben auf das Ordner-Symbol oder lege in der Dateien-App unter „Auf meinem iPhone › MP3 Player“ einen Ordner an.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(player.playlists) { playlist in
+                        NavigationLink {
+                            TrackListView(title: playlist.name, folder: playlist.folder)
+                        } label: {
+                            Label(playlist.name, systemImage: "folder")
+                                .badge(playlist.tracks.count)
+                        }
+                    }
+                    .onDelete { offsets in
+                        offsets.map { player.playlists[$0] }.forEach(player.deletePlaylist)
+                    }
+                }
+
+                Section {
+                } footer: {
+                    Text(player.versionText)
                 }
             }
             .navigationTitle("Musik")
+            .refreshable { player.reload() }
             .toolbar {
-                Button { showImporter = true } label: { Image(systemName: "plus") }
-            }
-            .sheet(isPresented: $showImporter) {
-                DocumentPicker { urls in
-                    showImporter = false
-                    if urls.isEmpty {
-                        player.alertMessage = "Keine Datei erhalten."
-                    } else {
-                        player.importFiles(urls)
-                    }
-                } onCancel: {
-                    showImporter = false
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { showNewPlaylist = true } label: { Image(systemName: "folder.badge.plus") }
+                    Button {
+                        Importer.shared.present { urls in player.importFiles(urls) }
+                    } label: { Image(systemName: "plus") }
                 }
-                .ignoresSafeArea()
             }
-            .alert("Import",
-                   isPresented: Binding(get: { player.alertMessage != nil },
-                                        set: { if !$0 { player.alertMessage = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(player.alertMessage ?? "")
+            .alert("Neue Playlist", isPresented: $showNewPlaylist) {
+                TextField("Name", text: $newPlaylistName)
+                Button("Anlegen") {
+                    player.createPlaylist(named: newPlaylistName)
+                    newPlaylistName = ""
+                }
+                Button("Abbrechen", role: .cancel) { newPlaylistName = "" }
             }
             .safeAreaInset(edge: .bottom) {
                 if player.current != nil { PlayerBar() }
+            }
+        }
+        .overlay(alignment: .top) {
+            if let status = player.status {
+                Text(status)
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                    .padding(.top, 8)
+                    .padding(.horizontal)
+                    .onTapGesture { player.clearStatus() }
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -73,38 +86,44 @@ struct ContentView: View {
     }
 }
 
-/// Classic UIKit document picker in import mode (asCopy): iOS hands over a local copy,
-/// which works reliably in sideloaded apps.
-struct DocumentPicker: UIViewControllerRepresentable {
-    let onPick: ([URL]) -> Void
-    let onCancel: () -> Void
+struct TrackListView: View {
+    @EnvironmentObject private var player: Player
+    let title: String
+    let folder: URL?
 
-    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick, onCancel: onCancel) }
-
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.audio, .mp3, .item], asCopy: true)
-        picker.allowsMultipleSelection = true
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
-
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        let onPick: ([URL]) -> Void
-        let onCancel: () -> Void
-
-        init(onPick: @escaping ([URL]) -> Void, onCancel: @escaping () -> Void) {
-            self.onPick = onPick
-            self.onCancel = onCancel
+    var body: some View {
+        let tracks = player.tracks(in: folder)
+        List {
+            if tracks.isEmpty {
+                Text("Noch keine Songs. Tippe oben auf + oder kopiere MP3s in der Dateien-App in diesen Ordner.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(tracks) { track in
+                Button { player.play(track, queue: tracks) } label: {
+                    HStack {
+                        Text(track.title)
+                            .lineLimit(1)
+                            .foregroundStyle(track == player.current ? Color.accentColor : .primary)
+                        Spacer()
+                        if track == player.current {
+                            Image(systemName: player.isPlaying ? "speaker.wave.2.fill" : "speaker.fill")
+                                .foregroundStyle(Color.accentColor)
+                        }
+                    }
+                }
+            }
+            .onDelete { offsets in
+                offsets.map { tracks[$0] }.forEach(player.delete)
+            }
         }
-
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            onPick(urls)
-        }
-
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            onCancel()
+        .listStyle(.plain)
+        .navigationTitle(title)
+        .refreshable { player.reload() }
+        .toolbar {
+            Button {
+                Importer.shared.present { urls in player.importFiles(urls, into: folder) }
+            } label: { Image(systemName: "plus") }
         }
     }
 }
