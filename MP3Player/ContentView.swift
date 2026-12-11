@@ -6,21 +6,32 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showPlayer = false
     @State private var showSettings = false
+    @State private var showWelcome = true
 
     var body: some View {
-        NavigationStack {
-            HomeView(showSettings: $showSettings)
-                .navigationDestination(for: Playlist.self) { playlist in
-                    PlaylistView(playlist: playlist) { showPlayer = true }
+        ZStack {
+            NavigationStack {
+                HomeView()
+                    .navigationDestination(for: Playlist.self) { playlist in
+                        PlaylistView(playlist: playlist) { showPlayer = true }
+                    }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if player.current != nil {
+                    MiniPlayer { showPlayer = true }
                 }
-        }
-        .safeAreaInset(edge: .bottom) {
-            if player.current != nil {
-                MiniPlayer { showPlayer = true }
+            }
+            .blur(radius: showWelcome ? 24 : 0)
+            .allowsHitTesting(!showWelcome)
+
+            if showWelcome {
+                WelcomeOverlay(isShowing: $showWelcome)
+                    .transition(.opacity)
             }
         }
         .sheet(isPresented: $showPlayer) { PlayerView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .onShake { openSettings() }
         .task { await updater.check() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -29,14 +40,23 @@ struct ContentView: View {
             }
         }
     }
+
+    /// Settings are only reachable by shaking the iPhone.
+    private func openSettings() {
+        guard !showWelcome, !showSettings else { return }
+        if showPlayer {
+            showPlayer = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showSettings = true }
+        } else {
+            showSettings = true
+        }
+    }
 }
 
 // MARK: - Home: just the playlist covers
 
 struct HomeView: View {
     @EnvironmentObject private var player: Player
-    @EnvironmentObject private var updater: Updater
-    @Binding var showSettings: Bool
 
     private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
 
@@ -48,7 +68,7 @@ struct HomeView: View {
                         VStack(spacing: 12) {
                             Image(systemName: "folder")
                                 .font(.system(size: 40, weight: .light))
-                            Text("Open Files › On My iPhone › MP3 Player and create a folder for each playlist. Put your songs and one cover image inside.")
+                            Text("Open Files › On My iPhone › RSMP3 and create a folder for each playlist. Put your songs and one cover image inside.")
                                 .font(.footnote)
                                 .multilineTextAlignment(.center)
                         }
@@ -71,19 +91,7 @@ struct HomeView: View {
             .refreshable { player.reload() }
         }
         .background(ThemeBackground())
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showSettings = true } label: {
-                    Image(systemName: "gearshape")
-                        .overlay(alignment: .topTrailing) {
-                            if updater.updateAvailable {
-                                Circle().fill(Color.red).frame(width: 8, height: 8).offset(x: 3, y: -2)
-                            }
-                        }
-                }
-            }
-        }
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 

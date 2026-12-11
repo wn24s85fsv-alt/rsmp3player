@@ -107,7 +107,7 @@ final class Player: NSObject, ObservableObject {
         let readme = root.appendingPathComponent("README.txt")
         guard !fm.fileExists(atPath: readme.path) else { return }
         let text = """
-        MP3 Player
+        RSMP3
 
         Every folder in here is a playlist.
         Put your music files into a folder, e.g. "Gym/".
@@ -257,6 +257,10 @@ final class Player: NSObject, ObservableObject {
             }
             self.updateNowPlaying()
         }
+    }
+
+    func pause() {
+        if isPlaying { togglePlayPause() }
     }
 
     func togglePlayPause() {

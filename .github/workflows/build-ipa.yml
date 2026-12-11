@@ -158,7 +158,7 @@ jobs:
               <key>bundle-identifier</key><string>$BUNDLE_ID</string>
               <key>bundle-version</key><string>$VERSION</string>
               <key>kind</key><string>software</string>
-              <key>title</key><string>MP3 Player</string>
+              <key>title</key><string>RSMP3</string>
             </dict>
           </dict></array></dict></plist>
           EOF
@@ -166,9 +166,9 @@ jobs:
           ENC=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$BASE/manifest.plist")
           cat > site/index.html <<EOF
           <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-          <title>MP3 Player</title>
+          <title>RSMP3</title>
           <body style="font-family:-apple-system;background:#000;color:#fff;text-align:center;padding:80px 20px">
-          <h2>MP3 Player $VERSION (Build $BUILD)</h2>
+          <h2>RSMP3 $VERSION (Build $BUILD)</h2>
           <p><a style="color:#fff;font-size:20px" href="itms-services://?action=download-manifest&url=$ENC">Install</a></p>
           </body>
           EOF

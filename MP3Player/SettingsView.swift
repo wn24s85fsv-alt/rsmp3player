@@ -13,6 +13,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var themesOpen = false
     @State private var updatesOpen = false
+    @State private var mp4Open = false
+    @State private var videoURL: URL?
 
     var body: some View {
         NavigationStack {
@@ -79,6 +81,46 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                     .themedSurface(cornerRadius: 20)
 
+                    // MP4 (hidden video player)
+                    VStack(spacing: 0) {
+                        Button {
+                            withAnimation(plop) { mp4Open.toggle() }
+                        } label: {
+                            SettingsRow(icon: "film", title: "MP4", value: "") {
+                                Image(systemName: "chevron.down")
+                                    .font(.footnote.weight(.semibold))
+                                    .rotationEffect(.degrees(mp4Open ? 180 : 0))
+                            }
+                        }
+                        .buttonStyle(.plain)
+
+                        if mp4Open {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Divider().opacity(0.4)
+                                Button {
+                                    Importer.shared.present(types: [.movie, .mpeg4Movie, .quickTimeMovie, .video]) { urls in
+                                        guard let url = urls.first else { return }
+                                        player.pause()
+                                        videoURL = url
+                                    }
+                                } label: {
+                                    Label("Choose a video", systemImage: "folder")
+                                        .font(.body.weight(.semibold))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 12)
+                                        .background(Color.white.opacity(0.12),
+                                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(16)
+                            .transition(.asymmetric(
+                                insertion: .scale(scale: 0.6, anchor: .top).combined(with: .opacity),
+                                removal: .scale(scale: 0.9, anchor: .top).combined(with: .opacity)))
+                        }
+                    }
+                    .themedSurface(cornerRadius: 20)
+
                     Text(player.versionText)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -95,6 +137,10 @@ struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+        .fullScreenCover(item: Binding(get: { videoURL.map(VideoItem.init) },
+                                       set: { videoURL = $0?.url })) { item in
+            VideoPlayerView(url: item.url)
         }
     }
 }
@@ -367,4 +413,9 @@ private struct BackgroundImagePicker: View {
             }
         }
     }
+}
+
+private struct VideoItem: Identifiable {
+    let url: URL
+    var id: URL { url }
 }
