@@ -18,6 +18,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published private(set) var duration: TimeInterval = 0
     @Published var shuffle = false
     @Published var repeatAll = true
+    @Published var alertMessage: String?
 
     private var audio: AVAudioPlayer?
     private var bag = Set<AnyCancellable>()
@@ -51,15 +52,34 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func importFiles(_ urls: [URL]) {
+        var failed: [String] = []
         for url in urls {
+            let name = url.lastPathComponent
+            guard audioExtensions.contains(url.pathExtension.lowercased()) else {
+                failed.append("\(name) (kein Audioformat)")
+                continue
+            }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            let target = folder.appendingPathComponent(url.lastPathComponent)
-            if !FileManager.default.fileExists(atPath: target.path) {
-                try? FileManager.default.copyItem(at: url, to: target)
+
+            let target = folder.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: target.path) { continue }
+
+            // Coordinated read: also pulls files from iCloud/OneDrive etc. that aren't downloaded yet
+            var coordError: NSError?
+            var copyError: Error?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordError) { readURL in
+                do { try FileManager.default.copyItem(at: readURL, to: target) }
+                catch { copyError = error }
+            }
+            if let err = coordError ?? copyError {
+                failed.append("\(name): \(err.localizedDescription)")
             }
         }
         reload()
+        if !failed.isEmpty {
+            alertMessage = "Nicht importiert:\n" + failed.joined(separator: "\n")
+        }
     }
 
     func delete(at offsets: IndexSet) {

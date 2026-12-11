@@ -41,9 +41,19 @@ struct ContentView: View {
                 Button { showImporter = true } label: { Image(systemName: "plus") }
             }
             .fileImporter(isPresented: $showImporter,
-                          allowedContentTypes: [.audio],
+                          allowedContentTypes: [.item],
                           allowsMultipleSelection: true) { result in
-                if case .success(let urls) = result { player.importFiles(urls) }
+                switch result {
+                case .success(let urls): player.importFiles(urls)
+                case .failure(let error): player.alertMessage = error.localizedDescription
+                }
+            }
+            .alert("Import",
+                   isPresented: Binding(get: { player.alertMessage != nil },
+                                        set: { if !$0 { player.alertMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(player.alertMessage ?? "")
             }
             .safeAreaInset(edge: .bottom) {
                 if player.current != nil { PlayerBar() }
