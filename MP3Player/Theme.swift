@@ -124,8 +124,10 @@ struct ThemeBackground: View {
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 }
 

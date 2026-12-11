@@ -406,12 +406,15 @@ private struct BackgroundImagePicker: View {
             .font(.subheadline.weight(.semibold))
 
             if let image = themes.backgroundImage {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
+                // Preview: the picture is clipped to its box and can't catch taps meant for the buttons above
+                Color.clear
                     .frame(height: 160)
                     .frame(maxWidth: .infinity)
+                    .overlay {
+                        Image(uiImage: image).resizable().scaledToFill()
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .allowsHitTesting(false)
             }
         }
         .padding(16)

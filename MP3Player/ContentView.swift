@@ -111,7 +111,7 @@ struct CoverTile: View {
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let cover = playlist.cover {
-                    Image(uiImage: cover).resizable().scaledToFill()
+                    Image(uiImage: cover).resizable().scaledToFill().allowsHitTesting(false)
                 } else {
                     // No cover image in the folder: show the folder name so it's still recognisable
                     VStack(spacing: 8) {
@@ -270,7 +270,7 @@ struct ArtworkView: View {
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
+                    Image(uiImage: image).resizable().scaledToFill().allowsHitTesting(false)
                 } else {
                     ZStack {
                         Color.white.opacity(0.08)
