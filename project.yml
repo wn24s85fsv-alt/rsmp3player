@@ -1,0 +1,26 @@
+name: MP3Player
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  MP3Player:
+    type: application
+    platform: iOS
+    sources: [MP3Player]
+    info:
+      path: MP3Player/Info.plist
+      properties:
+        CFBundleDisplayName: MP3 Player
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.mp3player   # anpassen
+        DEVELOPMENT_TEAM: ""                              # deine Team-ID eintragen
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
