@@ -63,30 +63,16 @@ struct HomeView: View {
     var body: some View {
         GeometryReader { geo in
             ScrollView {
-                VStack {
-                    if player.playlists.isEmpty {
-                        VStack(spacing: 12) {
-                            Image(systemName: "folder")
-                                .font(.system(size: 40, weight: .light))
-                            Text("Open Files › On My iPhone › RSMP3 and create a folder for each playlist. Put your songs and one cover image inside.")
-                                .font(.footnote)
-                                .multilineTextAlignment(.center)
+                LazyVGrid(columns: columns, spacing: 16) {
+                    ForEach(player.playlists) { playlist in
+                        NavigationLink(value: playlist) {
+                            CoverTile(playlist: playlist)
                         }
-                        .foregroundStyle(.secondary)
-                        .padding(40)
-                    } else {
-                        LazyVGrid(columns: columns, spacing: 16) {
-                            ForEach(player.playlists) { playlist in
-                                NavigationLink(value: playlist) {
-                                    CoverTile(playlist: playlist)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(16)
+                        .buttonStyle(.plain)
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: geo.size.height)
+                .padding(16)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
             }
             .refreshable { player.reload() }
         }
