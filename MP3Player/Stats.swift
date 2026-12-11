@@ -115,12 +115,6 @@ final class StatsStore: ObservableObject {
         if now.timeIntervalSince(lastSave) > 15 { save() }
     }
 
-    func reset() {
-        data = Stored()
-        sessionCounted = true
-        save()
-    }
-
     func save() {
         lastSave = Date()
         if let raw = try? JSONEncoder().encode(data) {
@@ -193,6 +187,14 @@ final class StatsStore: ObservableObject {
             .sorted { $0.plays == $1.plays ? $0.seconds > $1.seconds : $0.plays > $1.plays }
     }
 
+    /// Played at least 3 times, but not in the last 14 days.
+    var forgottenFavourites: [Song] {
+        let cutoff = Date().addingTimeInterval(-14 * 24 * 3600)
+        return data.songs.values
+            .filter { $0.plays >= 3 && ($0.lastPlayed ?? .distantPast) < cutoff }
+            .sorted { $0.plays > $1.plays }
+    }
+
     var mostSkipped: [Song] {
         data.songs.values.filter { $0.skips > 0 }.sorted { $0.skips > $1.skips }
     }
@@ -204,7 +206,6 @@ struct StatsView: View {
     @EnvironmentObject private var stats: StatsStore
     @EnvironmentObject private var player: Player
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmReset = false
 
     var body: some View {
         ScrollView {
@@ -361,23 +362,33 @@ struct StatsView: View {
                     }
                 }
 
-                Button(role: .destructive) { confirmReset = true } label: {
-                    Text("Reset stats")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .themedSurface(cornerRadius: 14)
+                // Forgotten favourites
+                Card(title: "Forgotten favourites", icon: "sparkles") {
+                    let forgotten = Array(stats.forgottenFavourites.prefix(5))
+                    if forgotten.isEmpty {
+                        Empty(text: "Songs you played a lot but haven't heard in 2 weeks show up here. Tap one to play it.")
+                    }
+                    ForEach(forgotten) { song in
+                        Button { replay(song) } label: {
+                            HStack(spacing: 12) {
+                                ArtworkView(image: cover(for: song.playlist), cornerRadius: 6)
+                                    .frame(width: 36, height: 36)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(song.title).font(.subheadline).lineLimit(1)
+                                    Text(lastHeard(song)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                Image(systemName: "play.fill").font(.footnote)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.red)
-                .padding(.top, 6)
             }
             .padding(16)
         }
         .background(ThemeBackground())
-        .confirmationDialog("Reset all stats?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Reset", role: .destructive) { stats.reset() }
-        }
     }
 
     // MARK: Helpers
@@ -396,6 +407,21 @@ struct StatsView: View {
             }
         }
         return Array(items.sorted { $0.plays == $1.plays ? $0.seconds < $1.seconds : $0.plays < $1.plays }.prefix(10))
+    }
+
+    private func replay(_ song: StatsStore.Song) {
+        let path = player.root.appendingPathComponent(song.id).resolvingSymlinksInPath()
+        guard let playlist = player.playlists.first(where: { $0.tracks.contains { $0.url == path } }),
+              let track = playlist.tracks.first(where: { $0.url == path }) else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        player.play(track, in: playlist)
+        dismiss()
+    }
+
+    private func lastHeard(_ song: StatsStore.Song) -> String {
+        guard let date = song.lastPlayed else { return "\(song.plays) plays" }
+        let days = Calendar.current.dateComponents([.day], from: date, to: Date()).day ?? 0
+        return "\(song.plays) plays · last heard \(days) days ago"
     }
 
     private func cover(for playlist: String) -> UIImage? {
