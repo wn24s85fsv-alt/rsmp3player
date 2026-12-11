@@ -51,7 +51,21 @@ jobs:
           security create-keychain -p "$KC_PW" "$KC"
           security set-keychain-settings -lut 3600 "$KC"
           security unlock-keychain -p "$KC_PW" "$KC"
-          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          # Re-pack the .p12 with classic encryption (macOS can't read newer OpenSSL 3 / Windows .p12 files)
+          OSSL="$(brew --prefix openssl@3 2>/dev/null)/bin/openssl"; [ -x "$OSSL" ] || OSSL=openssl
+          "$OSSL" version
+          if ! "$OSSL" pkcs12 -in "$RUNNER_TEMP/cert.p12" -passin env:P12_PASSWORD -nodes -out "$RUNNER_TEMP/cert.pem" 2> "$RUNNER_TEMP/ossl.err"; then
+            if ! "$OSSL" pkcs12 -legacy -in "$RUNNER_TEMP/cert.p12" -passin env:P12_PASSWORD -nodes -out "$RUNNER_TEMP/cert.pem" 2>> "$RUNNER_TEMP/ossl.err"; then
+              echo "::error::Could not open the .p12. Wrong password, or the secret isn't a complete .p12 file."
+              head -5 "$RUNNER_TEMP/ossl.err"
+              exit 1
+            fi
+          fi
+          grep -q "PRIVATE KEY" "$RUNNER_TEMP/cert.pem" || { echo "::error::The .p12 has no private key in it (export it again including the key)."; exit 1; }
+          "$OSSL" pkcs12 -export -in "$RUNNER_TEMP/cert.pem" -out "$RUNNER_TEMP/cert-classic.p12" \
+            -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -passout pass:"$KC_PW"
+          rm -f "$RUNNER_TEMP/cert.pem"
+          security import "$RUNNER_TEMP/cert-classic.p12" -P "$KC_PW" -A -t cert -f pkcs12 -k "$KC"
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KC" > /dev/null
           IDENTITY=$(security find-identity -v -p codesigning "$KC" | grep -m1 -oE '[0-9A-F]{40}')
