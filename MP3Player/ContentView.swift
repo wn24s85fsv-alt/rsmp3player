@@ -3,190 +3,249 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject private var player: Player
     @Environment(\.scenePhase) private var scenePhase
-    @State private var showNewPlaylist = false
-    @State private var newPlaylistName = ""
+    @State private var showPlayer = false
+    @State private var showSettings = false
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    NavigationLink {
-                        TrackListView(title: "Alle Titel", folder: nil)
-                    } label: {
-                        Label("Alle Titel", systemImage: "music.note.list")
-                            .badge(player.allTracks.count)
-                    }
+            HomeView(showSettings: $showSettings)
+                .navigationDestination(for: Playlist.self) { playlist in
+                    PlaylistView(playlist: playlist) { showPlayer = true }
                 }
-
-                Section("Playlists") {
-                    if player.playlists.isEmpty {
-                        Text("Noch keine Playlists. Tippe oben auf das Ordner-Symbol oder lege in der Dateien-App unter „Auf meinem iPhone › MP3 Player“ einen Ordner an.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(player.playlists) { playlist in
-                        NavigationLink {
-                            TrackListView(title: playlist.name, folder: playlist.folder)
-                        } label: {
-                            Label(playlist.name, systemImage: "folder")
-                                .badge(playlist.tracks.count)
-                        }
-                    }
-                    .onDelete { offsets in
-                        offsets.map { player.playlists[$0] }.forEach(player.deletePlaylist)
-                    }
-                }
-
-                Section {
-                } footer: {
-                    Text(player.versionText)
-                }
-            }
-            .navigationTitle("Musik")
-            .refreshable { player.reload() }
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { showNewPlaylist = true } label: { Image(systemName: "folder.badge.plus") }
-                    Button {
-                        Importer.shared.present { urls in player.importFiles(urls) }
-                    } label: { Image(systemName: "plus") }
-                }
-            }
-            .alert("Neue Playlist", isPresented: $showNewPlaylist) {
-                TextField("Name", text: $newPlaylistName)
-                Button("Anlegen") {
-                    player.createPlaylist(named: newPlaylistName)
-                    newPlaylistName = ""
-                }
-                Button("Abbrechen", role: .cancel) { newPlaylistName = "" }
-            }
-            .safeAreaInset(edge: .bottom) {
-                if player.current != nil { PlayerBar() }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if player.current != nil {
+                MiniPlayer { showPlayer = true }
             }
         }
-        .overlay(alignment: .top) {
-            if let status = player.status {
-                Text(status)
-                    .font(.footnote)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-                    .padding(.top, 8)
-                    .padding(.horizontal)
-                    .onTapGesture { player.clearStatus() }
-            }
-        }
+        .sheet(isPresented: $showPlayer) { PlayerView() }
+        .sheet(isPresented: $showSettings) { SettingsView() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { player.reload() }
         }
-        .onOpenURL { url in
-            player.importFiles([url])
-        }
     }
 }
 
-struct TrackListView: View {
+// MARK: - Home: just the playlist covers
+
+struct HomeView: View {
     @EnvironmentObject private var player: Player
-    let title: String
-    let folder: URL?
+    @Binding var showSettings: Bool
+
+    private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
 
     var body: some View {
-        let tracks = player.tracks(in: folder)
-        List {
-            if tracks.isEmpty {
-                Text("Noch keine Songs. Tippe oben auf + oder kopiere MP3s in der Dateien-App in diesen Ordner.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(tracks) { track in
-                Button { player.play(track, queue: tracks) } label: {
-                    HStack {
-                        Text(track.title)
-                            .lineLimit(1)
-                            .foregroundStyle(track == player.current ? Color.accentColor : .primary)
-                        Spacer()
-                        if track == player.current {
-                            Image(systemName: player.isPlaying ? "speaker.wave.2.fill" : "speaker.fill")
-                                .foregroundStyle(Color.accentColor)
+        GeometryReader { geo in
+            ScrollView {
+                VStack {
+                    if player.playlists.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "folder")
+                                .font(.system(size: 40, weight: .light))
+                            Text("Open Files › On My iPhone › MP3 Player and create a folder for each playlist. Put your songs and one cover image inside.")
+                                .font(.footnote)
+                                .multilineTextAlignment(.center)
                         }
+                        .foregroundStyle(.secondary)
+                        .padding(40)
+                    } else {
+                        LazyVGrid(columns: columns, spacing: 16) {
+                            ForEach(player.playlists) { playlist in
+                                NavigationLink(value: playlist) {
+                                    CoverTile(playlist: playlist)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(16)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: geo.size.height)
+            }
+            .refreshable { player.reload() }
+        }
+        .background(ThemeBackground())
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showSettings = true } label: { Image(systemName: "gearshape") }
+            }
+        }
+        .toolbarBackground(.hidden, for: .navigationBar)
+    }
+}
+
+struct CoverTile: View {
+    @EnvironmentObject private var themes: ThemeStore
+    let playlist: Playlist
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                if let cover = playlist.cover {
+                    Image(uiImage: cover).resizable().scaledToFill()
+                } else {
+                    // No cover image in the folder: show the folder name so it's still recognisable
+                    VStack(spacing: 8) {
+                        Image(systemName: "music.note").font(.system(size: 30, weight: .light))
+                        Text(playlist.name).font(.caption).lineLimit(2).multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(.secondary)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .themedSurface(themes.theme, cornerRadius: 22)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+// MARK: - Playlist
+
+struct PlaylistView: View {
+    @EnvironmentObject private var player: Player
+    @EnvironmentObject private var themes: ThemeStore
+    let playlist: Playlist
+    let onPlay: () -> Void
+
+    private var live: Playlist { player.playlists.first { $0 == playlist } ?? playlist }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                CoverTile(playlist: live)
+                    .frame(width: 240)
+                    .shadow(color: .black.opacity(0.4), radius: 20, y: 10)
+                    .padding(.top, 8)
+
+                Text(live.name)
+                    .font(.title3.weight(.semibold))
+
+                HStack(spacing: 12) {
+                    Button {
+                        player.playPlaylist(live)
+                        onPlay()
+                    } label: {
+                        Label("Play", systemImage: "play.fill")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                    }
+                    .themedSurface(themes.theme, cornerRadius: 14)
+
+                    Button {
+                        player.playPlaylist(live, shuffled: true)
+                        onPlay()
+                    } label: {
+                        Label("Shuffle", systemImage: "shuffle")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                    }
+                    .themedSurface(themes.theme, cornerRadius: 14)
+                }
+                .font(.body.weight(.semibold))
+                .buttonStyle(.plain)
+                .disabled(live.tracks.isEmpty)
+
+                LazyVStack(spacing: 0) {
+                    if live.tracks.isEmpty {
+                        Text("No songs in this folder yet.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 20)
+                    }
+                    ForEach(Array(live.tracks.enumerated()), id: \.element) { index, track in
+                        Button {
+                            player.play(track, in: live)
+                            onPlay()
+                        } label: {
+                            HStack(spacing: 14) {
+                                Text("\(index + 1)")
+                                    .font(.footnote.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 26, alignment: .trailing)
+                                Text(track.title)
+                                    .lineLimit(1)
+                                    .fontWeight(track == player.current ? .semibold : .regular)
+                                Spacer()
+                                if track == player.current {
+                                    Image(systemName: player.isPlaying ? "speaker.wave.2.fill" : "speaker.fill")
+                                        .font(.footnote)
+                                }
+                            }
+                            .padding(.vertical, 13)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Divider().opacity(0.4)
                     }
                 }
             }
-            .onDelete { offsets in
-                offsets.map { tracks[$0] }.forEach(player.delete)
-            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
         }
-        .listStyle(.plain)
-        .navigationTitle(title)
         .refreshable { player.reload() }
-        .toolbar {
-            Button {
-                Importer.shared.present { urls in player.importFiles(urls, into: folder) }
-            } label: { Image(systemName: "plus") }
-        }
+        .background(ThemeBackground())
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
     }
 }
 
-struct PlayerBar: View {
+// MARK: - Mini player
+
+struct MiniPlayer: View {
     @EnvironmentObject private var player: Player
-    @State private var scrubbing = false
-    @State private var scrubValue: TimeInterval = 0
+    @EnvironmentObject private var themes: ThemeStore
+    let onOpen: () -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text(player.current?.title ?? "")
-                .font(.headline)
+        HStack(spacing: 12) {
+            ArtworkView(image: player.artwork, cornerRadius: 8)
+                .frame(width: 44, height: 44)
+            Text(player.title)
+                .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
-
-            Slider(
-                value: Binding(
-                    get: { scrubbing ? scrubValue : player.currentTime },
-                    set: { scrubValue = $0 }
-                ),
-                in: 0...max(player.duration, 1),
-                onEditingChanged: { editing in
-                    if !editing { player.seek(to: scrubValue) }
-                    scrubbing = editing
-                }
-            )
-
-            HStack {
-                Text(format(scrubbing ? scrubValue : player.currentTime))
-                Spacer()
-                Text("-" + format(player.duration - (scrubbing ? scrubValue : player.currentTime)))
+            Spacer()
+            Button { player.togglePlayPause() } label: {
+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.title3)
+                    .frame(width: 40, height: 40)
             }
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
-
-            HStack(spacing: 36) {
-                Button { player.shuffle.toggle() } label: {
-                    Image(systemName: "shuffle")
-                        .foregroundStyle(player.shuffle ? Color.accentColor : .secondary)
-                }
-                Button { player.previous() } label: {
-                    Image(systemName: "backward.fill").font(.title2)
-                }
-                Button { player.togglePlayPause() } label: {
-                    Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.system(size: 52))
-                }
-                Button { player.next() } label: {
-                    Image(systemName: "forward.fill").font(.title2)
-                }
-                Button { player.repeatAll.toggle() } label: {
-                    Image(systemName: "repeat")
-                        .foregroundStyle(player.repeatAll ? Color.accentColor : .secondary)
-                }
+            Button { player.next() } label: {
+                Image(systemName: "forward.fill")
+                    .font(.title3)
+                    .frame(width: 40, height: 40)
             }
-            .buttonStyle(.plain)
         }
-        .padding()
-        .background(.bar)
+        .buttonStyle(.plain)
+        .padding(8)
+        .themedSurface(themes.theme, cornerRadius: 18)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onOpen)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 4)
     }
+}
 
-    private func format(_ t: TimeInterval) -> String {
-        let s = max(0, Int(t))
-        return String(format: "%d:%02d", s / 60, s % 60)
+struct ArtworkView: View {
+    let image: UIImage?
+    var cornerRadius: CGFloat = 20
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    ZStack {
+                        Color.white.opacity(0.08)
+                        Image(systemName: "music.note")
+                            .font(.system(size: 28, weight: .light))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 }
