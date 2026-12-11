@@ -2,62 +2,262 @@ import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 
+/// Spring with overshoot for the dropdown "plop".
+private let plop = Animation.spring(response: 0.38, dampingFraction: 0.58)
+
 struct SettingsView: View {
     @EnvironmentObject private var themes: ThemeStore
     @EnvironmentObject private var player: Player
+    @EnvironmentObject private var eq: EqualizerStore
     @Environment(\.dismiss) private var dismiss
-    @State private var photoItem: PhotosPickerItem?
+    @State private var themesOpen = false
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Theme") {
-                    Picker("Theme", selection: $themes.theme) {
-                        ForEach(AppTheme.allCases) { theme in
-                            Text(theme.name).tag(theme)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
-
-                if themes.theme == .image {
-                    Section("Background image") {
-                        PhotosPicker(selection: $photoItem, matching: .images) {
-                            Label("Choose from Photos", systemImage: "photo.on.rectangle")
-                        }
+            ScrollView {
+                VStack(spacing: 14) {
+                    // Themes (dropdown)
+                    VStack(spacing: 0) {
                         Button {
-                            Importer.shared.present(types: [.image]) { urls in
-                                if let url = urls.first { themes.setBackground(url: url) }
-                            }
+                            withAnimation(plop) { themesOpen.toggle() }
                         } label: {
-                            Label("Choose from Files", systemImage: "folder")
+                            SettingsRow(icon: "paintpalette", title: "Themes", value: themes.theme.name) {
+                                Image(systemName: "chevron.down")
+                                    .font(.footnote.weight(.semibold))
+                                    .rotationEffect(.degrees(themesOpen ? 180 : 0))
+                            }
                         }
-                        if let image = themes.backgroundImage {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(height: 180)
-                                .frame(maxWidth: .infinity)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .buttonStyle(.plain)
+
+                        if themesOpen {
+                            ThemeDropdown()
+                                .transition(.asymmetric(
+                                    insertion: .scale(scale: 0.6, anchor: .top).combined(with: .opacity),
+                                    removal: .scale(scale: 0.9, anchor: .top).combined(with: .opacity)))
                         }
                     }
-                }
+                    .themedSurface(cornerRadius: 20)
 
-                Section {
-                } footer: {
+                    // Equalizer
+                    NavigationLink {
+                        EqualizerView()
+                    } label: {
+                        SettingsRow(icon: "slider.vertical.3", title: "Equalizer", value: eq.summary) {
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .themedSurface(cornerRadius: 20)
+
                     Text(player.versionText)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 8)
                 }
+                .padding(16)
             }
+            .background(ThemeBackground())
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
         }
+    }
+}
+
+struct SettingsRow<Accessory: View>: View {
+    let icon: String
+    let title: String
+    let value: String
+    @ViewBuilder let accessory: () -> Accessory
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.body)
+                .frame(width: 24)
+            Text(title).font(.body.weight(.semibold))
+            Spacer()
+            Text(value).foregroundStyle(.secondary)
+            accessory().foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .contentShape(Rectangle())
+    }
+}
+
+// MARK: - Theme dropdown
+
+private struct ThemeDropdown: View {
+    @EnvironmentObject private var themes: ThemeStore
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider().opacity(0.4)
+            ForEach(AppTheme.allCases) { theme in
+                Button {
+                    withAnimation(plop) { themes.theme = theme }
+                } label: {
+                    HStack {
+                        Text(theme.name)
+                        Spacer()
+                        if themes.theme == theme {
+                            Image(systemName: "checkmark")
+                                .font(.footnote.weight(.bold))
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.leading, 36)
+                    .padding(.vertical, 13)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+
+            if themes.theme == .liquidGlass {
+                GlassColorPicker()
+                    .transition(.scale(scale: 0.7, anchor: .top).combined(with: .opacity))
+            }
+            if themes.theme == .image {
+                BackgroundImagePicker()
+                    .transition(.scale(scale: 0.7, anchor: .top).combined(with: .opacity))
+            }
+        }
+    }
+}
+
+private struct GlassColorPicker: View {
+    @EnvironmentObject private var themes: ThemeStore
+    @State private var hexInput = ""
+    @State private var hexError = false
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 7)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Divider().opacity(0.4)
+            Text("Glass color").font(.subheadline.weight(.semibold))
+
+            LazyVGrid(columns: columns, spacing: 10) {
+                // No tint
+                swatch(selected: themes.glassTintHex == nil) {
+                    ZStack {
+                        Circle().stroke(Color.secondary, lineWidth: 1.5)
+                        Image(systemName: "slash.circle").foregroundStyle(.secondary)
+                    }
+                } action: { themes.glassTintHex = nil }
+
+                ForEach(ThemeStore.glassPresets, id: \.hex) { preset in
+                    swatch(selected: themes.glassTintHex == preset.hex) {
+                        Circle().fill(Color(hex: preset.hex) ?? .white)
+                    } action: { themes.glassTintHex = preset.hex }
+                }
+            }
+
+            ColorPicker("Custom color",
+                        selection: Binding(get: { themes.glassTint ?? .white },
+                                           set: { if let hex = $0.hexString { themes.glassTintHex = hex } }),
+                        supportsOpacity: false)
+                .font(.subheadline)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    Text("#").foregroundStyle(.secondary)
+                    TextField("CF6B55", text: $hexInput)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .font(.body.monospaced())
+                        .submitLabel(.done)
+                        .onSubmit(applyHex)
+                        .onChange(of: hexInput) { _, _ in hexError = false }
+                    Button("Apply", action: applyHex)
+                        .font(.subheadline.weight(.semibold))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                if hexError {
+                    Text("Enter a 6-digit hex code like CF6B55.")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+        .padding(16)
+        .onAppear { hexInput = themes.glassTintHex ?? "" }
+        .onChange(of: themes.glassTintHex) { _, hex in hexInput = hex ?? "" }
+    }
+
+    private func applyHex() {
+        if themes.setGlassTint(hex: hexInput) {
+            hexInput = themes.glassTintHex ?? ""
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        } else {
+            hexError = true
+        }
+    }
+
+    private func swatch<Content: View>(selected: Bool,
+                                       @ViewBuilder content: () -> Content,
+                                       action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(plop) { action() }
+        } label: {
+            content()
+                .frame(width: 32, height: 32)
+                .padding(3)
+                .overlay(Circle().stroke(Color.primary, lineWidth: selected ? 2 : 0))
+                .scaleEffect(selected ? 1.08 : 1)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct BackgroundImagePicker: View {
+    @EnvironmentObject private var themes: ThemeStore
+    @State private var photoItem: PhotosPickerItem?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Divider().opacity(0.4)
+            HStack(spacing: 10) {
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    Label("Photos", systemImage: "photo.on.rectangle")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                Button {
+                    Importer.shared.present(types: [.image]) { urls in
+                        if let url = urls.first { themes.setBackground(url: url) }
+                    }
+                } label: {
+                    Label("Files", systemImage: "folder")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+            }
+            .buttonStyle(.plain)
+            .font(.subheadline.weight(.semibold))
+
+            if let image = themes.backgroundImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(height: 160)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+        .padding(16)
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             Task {

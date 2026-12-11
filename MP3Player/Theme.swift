@@ -21,6 +21,21 @@ final class ThemeStore: ObservableObject {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") }
     }
     @Published private(set) var backgroundImage: UIImage?
+    /// Liquid Glass tint as hex ("CF6B55"), nil = untinted glass.
+    @Published var glassTintHex: String? {
+        didSet { UserDefaults.standard.set(glassTintHex, forKey: "glassTint") }
+    }
+
+    var glassTint: Color? { glassTintHex.flatMap { Color(hex: $0) } }
+    /// Tint used for surfaces in the current theme.
+    var surfaceTint: Color? { theme == .liquidGlass ? glassTint : nil }
+
+    static let glassPresets: [(name: String, hex: String)] = [
+        ("Coral", "CF6B55"), ("Rose", "E84393"), ("Crimson", "C0392B"), ("Peach", "FAB1A0"),
+        ("Gold", "F1C40F"), ("Lime", "A3CB38"), ("Forest", "27AE60"), ("Mint", "1ABC9C"),
+        ("Ice", "74B9FF"), ("Ocean", "2E86DE"), ("Violet", "8E44AD"), ("Lavender", "A29BFE"),
+        ("Midnight", "2C3E50"), ("Silver", "B2BEC3")
+    ]
 
     private let backgroundURL: URL = {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -31,6 +46,15 @@ final class ThemeStore: ObservableObject {
     init() {
         theme = AppTheme(rawValue: UserDefaults.standard.string(forKey: "theme") ?? "") ?? .oled
         backgroundImage = UIImage(contentsOfFile: backgroundURL.path)
+        glassTintHex = UserDefaults.standard.string(forKey: "glassTint")
+    }
+
+    /// Accepts "CF6B55", "#cf6b55" or "F65". Returns false if it isn't a valid hex colour.
+    @discardableResult
+    func setGlassTint(hex input: String) -> Bool {
+        guard let hex = Color.normalizedHex(input) else { return false }
+        glassTintHex = hex
+        return true
     }
 
     func setBackground(data: Data) {
@@ -68,6 +92,17 @@ struct ThemeBackground: View {
                             .frame(width: geo.size.width, height: geo.size.height)
                             .blur(radius: 70)
                             .opacity(0.85)
+                        if let tint = themes.glassTint {
+                            tint.opacity(0.3).blendMode(.color)
+                        }
+                    } else if let tint = themes.glassTint {
+                        ZStack {
+                            Circle().fill(tint).frame(width: 440).offset(x: -140, y: -260)
+                            Circle().fill(tint.opacity(0.55)).frame(width: 380).offset(x: 170, y: 40)
+                            Circle().fill(tint.opacity(0.8)).frame(width: 360).offset(x: -100, y: 330)
+                        }
+                        .blur(radius: 90)
+                        .opacity(0.8)
                     } else {
                         ZStack {
                             Circle().fill(Color.indigo).frame(width: 420).offset(x: -140, y: -260)
@@ -95,24 +130,77 @@ struct ThemeBackground: View {
 }
 
 extension View {
-    /// Card / control surface that matches the theme. Uses real Liquid Glass on iOS 26.
-    @ViewBuilder
-    func themedSurface(_ theme: AppTheme, cornerRadius: CGFloat = 20) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    /// Card / control surface that matches the theme (real Liquid Glass on iOS 26).
+    /// Drawn as a background, so the content itself is never clipped or distorted.
+    func themedSurface(cornerRadius: CGFloat = 20) -> some View {
+        modifier(ThemedSurface(cornerRadius: cornerRadius))
+    }
+}
+
+struct ThemedSurface: ViewModifier {
+    @EnvironmentObject private var themes: ThemeStore
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        content.background {
+            SurfaceBackground(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
+                              theme: themes.theme,
+                              tint: themes.surfaceTint)
+        }
+    }
+}
+
+private struct SurfaceBackground<S: Shape>: View {
+    let shape: S
+    let theme: AppTheme
+    let tint: Color?
+
+    var body: some View {
         switch theme {
         case .oled:
-            self.background(Color.white.opacity(0.07), in: shape)
+            shape.fill(Color.white.opacity(0.08))
         case .liquidGlass, .image:
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
-                self.glassEffect(.regular, in: shape)
+                shape.fill(Color.white.opacity(0.001))
+                    .glassEffect(tint.map { Glass.regular.tint($0.opacity(0.5)) } ?? .regular, in: shape)
             } else {
-                self.background(.ultraThinMaterial, in: shape)
+                fallback
             }
             #else
-            self.background(.ultraThinMaterial, in: shape)
+            fallback
             #endif
         }
+    }
+
+    private var fallback: some View {
+        shape.fill(.ultraThinMaterial)
+            .overlay(shape.fill((tint ?? .clear).opacity(0.3)))
+            .overlay(shape.stroke(Color.white.opacity(0.15), lineWidth: 0.5))
+    }
+}
+
+extension Color {
+    static func normalizedHex(_ input: String) -> String? {
+        var hex = input.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if hex.hasPrefix("#") { hex.removeFirst() }
+        if hex.count == 3 { hex = hex.map { "\($0)\($0)" }.joined() }
+        guard hex.count == 6, hex.allSatisfy({ $0.isHexDigit }) else { return nil }
+        return hex
+    }
+
+    init?(hex input: String) {
+        guard let hex = Color.normalizedHex(input), let v = UInt32(hex, radix: 16) else { return nil }
+        self.init(red: Double((v >> 16) & 0xFF) / 255,
+                  green: Double((v >> 8) & 0xFF) / 255,
+                  blue: Double(v & 0xFF) / 255)
+    }
+
+    var hexString: String? {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a) else { return nil }
+        func c(_ x: CGFloat) -> Int { Int((min(max(x, 0), 1) * 255).rounded()) }
+        return String(format: "%02X%02X%02X", c(r), c(g), c(b))
     }
 }
 

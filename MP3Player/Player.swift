@@ -35,7 +35,7 @@ enum RepeatMode: String {
 }
 
 @MainActor
-final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
+final class Player: NSObject, ObservableObject {
     // Library
     @Published private(set) var playlists: [Playlist] = []
 
@@ -58,7 +58,14 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     static let audioExtensions: Set<String> = ["mp3", "m4a", "aac", "wav", "aiff", "aif", "flac", "caf"]
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "webp"]
 
-    private var audio: AVAudioPlayer?
+    // Audio engine: player node → 10-band EQ → output
+    private let engine = AVAudioEngine()
+    private let node = AVAudioPlayerNode()
+    let eqNode = AVAudioUnitEQ(numberOfBands: 10)
+    private var file: AVAudioFile?
+    private var seekFrame: AVAudioFramePosition = 0
+    private var generation = 0
+
     private var bag = Set<AnyCancellable>()
     private var infoTask: Task<Void, Never>?
     private var coverCache: [String: (Date, UIImage)] = [:]
@@ -67,6 +74,10 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         super.init()
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         prepareFolder()
+        engine.attach(node)
+        engine.attach(eqNode)
+        engine.connect(node, to: eqNode, format: nil)
+        engine.connect(eqNode, to: engine.mainMixerNode, format: nil)
         setupRemoteControls()
         observeSession()
         reload()
@@ -74,8 +85,8 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         Timer.publish(every: 0.25, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
-                guard let self, let audio = self.audio, audio.isPlaying else { return }
-                self.currentTime = audio.currentTime
+                guard let self, self.isPlaying else { return }
+                self.currentTime = self.nodeTime
             }
             .store(in: &bag)
     }
@@ -155,19 +166,68 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if let playlist { currentPlaylist = playlist }
         do {
             try AVAudioSession.sharedInstance().setActive(true)
-            let newPlayer = try AVAudioPlayer(contentsOf: track.url)
-            newPlayer.delegate = self
-            newPlayer.prepareToPlay()
-            newPlayer.play()
-            audio = newPlayer
+            let newFile = try AVAudioFile(forReading: track.url)
+            generation += 1
+            node.stop()
+
+            let format = newFile.processingFormat
+            if file?.processingFormat.sampleRate != format.sampleRate
+                || file?.processingFormat.channelCount != format.channelCount {
+                engine.stop()
+                engine.disconnectNodeOutput(node)
+                engine.disconnectNodeOutput(eqNode)
+                engine.connect(node, to: eqNode, format: format)
+                engine.connect(eqNode, to: engine.mainMixerNode, format: format)
+            }
+            file = newFile
+            if !engine.isRunning { try engine.start() }
+
+            duration = Double(newFile.length) / format.sampleRate
+            schedule(from: 0)
+            node.play()
             current = track
-            duration = newPlayer.duration
             currentTime = 0
             isPlaying = true
             loadInfo(for: track)
         } catch {
             print("Cannot play \(track.title): \(error)")
         }
+    }
+
+    private func schedule(from frame: AVAudioFramePosition) {
+        guard let file else { return }
+        let start = max(0, min(frame, file.length))
+        seekFrame = start
+        let count = AVAudioFrameCount(file.length - start)
+        guard count > 0 else { return }
+        let gen = generation
+        node.scheduleSegment(file, startingFrame: start, frameCount: count, at: nil,
+                             completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, gen == self.generation else { return }
+                self.next(auto: true)
+            }
+        }
+    }
+
+    private var sampleRate: Double { file?.processingFormat.sampleRate ?? 44_100 }
+
+    private var nodeTime: TimeInterval {
+        guard let last = node.lastRenderTime, let t = node.playerTime(forNodeTime: last) else { return currentTime }
+        return min(Double(seekFrame + t.sampleTime) / sampleRate, duration)
+    }
+
+    /// Restart the node at a given time (seek / after interruptions).
+    private func restart(at time: TimeInterval, playing: Bool) {
+        guard file != nil else { return }
+        generation += 1
+        node.stop()
+        if !engine.isRunning { try? engine.start() }
+        schedule(from: AVAudioFramePosition(max(0, time) * sampleRate))
+        currentTime = max(0, min(time, duration))
+        if playing { node.play() }
+        isPlaying = playing
+        updateNowPlaying()
     }
 
     func playPlaylist(_ playlist: Playlist, shuffled: Bool = false) {
@@ -200,26 +260,29 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func togglePlayPause() {
-        guard let audio else { return }
-        if audio.isPlaying { audio.pause() } else { audio.play() }
-        isPlaying = audio.isPlaying
-        currentTime = audio.currentTime
+        guard current != nil else { return }
+        if isPlaying {
+            currentTime = nodeTime
+            node.pause()
+            isPlaying = false
+        } else {
+            if !engine.isRunning { try? engine.start() }
+            node.play()
+            isPlaying = true
+        }
         updateNowPlaying()
     }
 
     /// Stop: halts playback and rewinds to the start of the song.
     func stop() {
-        guard let audio else { return }
-        audio.stop()
-        audio.currentTime = 0
-        currentTime = 0
-        isPlaying = false
-        updateNowPlaying()
+        guard current != nil else { return }
+        restart(at: 0, playing: false)
     }
 
     private func unload() {
-        audio?.stop()
-        audio = nil
+        generation += 1
+        node.stop()
+        file = nil
         current = nil
         isPlaying = false
         currentTime = 0
@@ -228,10 +291,8 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func seek(to time: TimeInterval) {
-        guard let audio else { return }
-        audio.currentTime = max(0, min(time, audio.duration))
-        currentTime = audio.currentTime
-        updateNowPlaying()
+        guard current != nil else { return }
+        restart(at: time, playing: isPlaying)
     }
 
     func next(auto: Bool = false) {
@@ -259,10 +320,6 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if currentTime > 3 { seek(to: 0); return }
         guard let current, let i = list.firstIndex(of: current) else { play(list[0]); return }
         play(list[i > 0 ? i - 1 : list.count - 1])
-    }
-
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor in self.next(auto: true) }
     }
 
     // MARK: - Lock screen / control center
@@ -311,12 +368,12 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func updateNowPlaying() {
-        guard current != nil, let audio else { return }
+        guard current != nil else { return }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: title,
-            MPMediaItemPropertyPlaybackDuration: audio.duration,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: audio.currentTime,
-            MPNowPlayingInfoPropertyPlaybackRate: audio.isPlaying ? 1.0 : 0.0
+            MPMediaItemPropertyPlaybackDuration: duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
         ]
         if let artist { info[MPMediaItemPropertyArtist] = artist }
         if let name = currentPlaylist?.name { info[MPMediaItemPropertyAlbumTitle] = name }
@@ -339,13 +396,14 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
                       let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                       let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
                 if type == .began {
+                    if self.isPlaying { self.currentTime = self.nodeTime }
                     self.isPlaying = false
+                    self.updateNowPlaying()
                 } else if let optRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt,
                           AVAudioSession.InterruptionOptions(rawValue: optRaw).contains(.shouldResume) {
-                    self.audio?.play()
-                    self.isPlaying = self.audio?.isPlaying ?? false
+                    try? AVAudioSession.sharedInstance().setActive(true)
+                    self.restart(at: self.currentTime, playing: true)
                 }
-                self.updateNowPlaying()
             }
             .store(in: &bag)
 
@@ -355,9 +413,18 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 guard let self,
                       let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                       AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
-                self.audio?.pause()
-                self.isPlaying = false
-                self.updateNowPlaying()
+                if self.isPlaying { self.togglePlayPause() }
+            }
+            .store(in: &bag)
+
+        // Engine stops itself when the audio route/format changes (e.g. Bluetooth connects)
+        NotificationCenter.default.publisher(for: .AVAudioEngineConfigurationChange, object: engine)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.current != nil else { return }
+                let wasPlaying = self.isPlaying
+                let time = self.currentTime
+                self.restart(at: time, playing: wasPlaying)
             }
             .store(in: &bag)
     }

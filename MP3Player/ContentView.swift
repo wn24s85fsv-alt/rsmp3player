@@ -93,7 +93,7 @@ struct CoverTile: View {
                     .foregroundStyle(.secondary)
                     .padding(12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .themedSurface(themes.theme, cornerRadius: 22)
+                    .themedSurface(cornerRadius: 22)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -131,7 +131,7 @@ struct PlaylistView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                     }
-                    .themedSurface(themes.theme, cornerRadius: 14)
+                    .themedSurface(cornerRadius: 14)
 
                     Button {
                         player.playPlaylist(live, shuffled: true)
@@ -141,7 +141,7 @@ struct PlaylistView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                     }
-                    .themedSurface(themes.theme, cornerRadius: 14)
+                    .themedSurface(cornerRadius: 14)
                 }
                 .font(.body.weight(.semibold))
                 .buttonStyle(.plain)
@@ -205,21 +205,27 @@ struct MiniPlayer: View {
             Text(player.title)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
-            Spacer()
+            Spacer(minLength: 4)
+            Button { player.previous() } label: {
+                Image(systemName: "backward.fill")
+                    .font(.system(size: 18))
+                    .frame(width: 38, height: 40)
+            }
             Button { player.togglePlayPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.title3)
-                    .frame(width: 40, height: 40)
+                    .font(.system(size: 22))
+                    .frame(width: 38, height: 40)
             }
             Button { player.next() } label: {
                 Image(systemName: "forward.fill")
-                    .font(.title3)
-                    .frame(width: 40, height: 40)
+                    .font(.system(size: 18))
+                    .frame(width: 38, height: 40)
             }
         }
         .buttonStyle(.plain)
         .padding(8)
-        .themedSurface(themes.theme, cornerRadius: 18)
+        .padding(.trailing, 4)
+        .themedSurface(cornerRadius: 18)
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
         .padding(.horizontal, 12)

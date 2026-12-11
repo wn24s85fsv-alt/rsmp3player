@@ -81,7 +81,7 @@ struct PlayerView: View {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 34))
                         .frame(width: 78, height: 78)
-                        .themedSurface(themes.theme, cornerRadius: 39)
+                        .themedSurface(cornerRadius: 39)
                 }
                 Spacer()
                 Button { player.next() } label: {
@@ -101,7 +101,7 @@ struct PlayerView: View {
                     Image(systemName: "stop.fill")
                         .font(.title3)
                         .frame(width: 48, height: 48)
-                        .themedSurface(themes.theme, cornerRadius: 24)
+                        .themedSurface(cornerRadius: 24)
                 }
                 Spacer()
                 Button {
@@ -110,7 +110,7 @@ struct PlayerView: View {
                     Image(systemName: "quote.bubble")
                         .font(.title3)
                         .frame(width: 48, height: 48)
-                        .themedSurface(themes.theme, cornerRadius: 24)
+                        .themedSurface(cornerRadius: 24)
                         .opacity(player.lyrics == nil ? 0.35 : 1)
                         .overlay {
                             if showLyrics {
