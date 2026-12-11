@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct MP3PlayerApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var player: Player
     @StateObject private var themes = ThemeStore()
     @StateObject private var equalizer: EqualizerStore
@@ -20,6 +21,7 @@ struct MP3PlayerApp: App {
                 .environmentObject(themes)
                 .environmentObject(equalizer)
                 .environmentObject(updater)
+                .environmentObject(player.crossfade)
                 .preferredColorScheme(.dark)
                 .tint(.white)
         }

@@ -14,7 +14,8 @@ struct SettingsView: View {
     @State private var themesOpen = false
     @State private var updatesOpen = false
     @State private var mp4Open = false
-    @State private var videoURL: URL?
+    @State private var showCrossfade = false
+    @EnvironmentObject private var crossfade: CrossfadeSettings
 
     var body: some View {
         NavigationStack {
@@ -81,6 +82,16 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                     .themedSurface(cornerRadius: 20)
 
+                    // Crossfade (pop-up)
+                    Button { showCrossfade = true } label: {
+                        SettingsRow(icon: "arrow.left.arrow.right", title: "Crossfade", value: crossfade.summary) {
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .themedSurface(cornerRadius: 20)
+
                     // MP4 (hidden video player)
                     VStack(spacing: 0) {
                         Button {
@@ -101,7 +112,10 @@ struct SettingsView: View {
                                     Importer.shared.present(types: [.movie, .mpeg4Movie, .quickTimeMovie, .video]) { urls in
                                         guard let url = urls.first else { return }
                                         player.pause()
-                                        videoURL = url
+                                        // let the file picker finish closing first
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                                            VideoPresenter.play(url)
+                                        }
                                     }
                                 } label: {
                                     Label("Choose a video", systemImage: "folder")
@@ -138,10 +152,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .fullScreenCover(item: Binding(get: { videoURL.map(VideoItem.init) },
-                                       set: { videoURL = $0?.url })) { item in
-            VideoPlayerView(url: item.url)
-        }
+        .sheet(isPresented: $showCrossfade) { CrossfadeSheet() }
     }
 }
 
@@ -413,9 +424,4 @@ private struct BackgroundImagePicker: View {
             }
         }
     }
-}
-
-private struct VideoItem: Identifiable {
-    let url: URL
-    var id: URL { url }
 }

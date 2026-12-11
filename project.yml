@@ -12,14 +12,14 @@ targets:
       path: MP3Player/Info.plist
       properties:
         CFBundleDisplayName: RSMP3
-        CFBundleShortVersionString: "4.1"
+        CFBundleShortVersionString: "4.2"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UpdateBaseURL: "$(UPDATE_BASE_URL)"
         UIBackgroundModes: [audio]
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.mp3player   # anpassen

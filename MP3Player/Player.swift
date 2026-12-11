@@ -58,13 +58,25 @@ final class Player: NSObject, ObservableObject {
     static let audioExtensions: Set<String> = ["mp3", "m4a", "aac", "wav", "aiff", "aif", "flac", "caf"]
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "webp"]
 
-    // Audio engine: player node → 10-band EQ → output
+    // Audio engine: two decks (for crossfades) → deck mixer → 10-band EQ → output
     private let engine = AVAudioEngine()
-    private let node = AVAudioPlayerNode()
+    private let decks = [AVAudioPlayerNode(), AVAudioPlayerNode()]
+    private let deckMixer = AVAudioMixerNode()
     let eqNode = AVAudioUnitEQ(numberOfBands: 10)
-    private var file: AVAudioFile?
-    private var seekFrame: AVAudioFramePosition = 0
+    private var files: [AVAudioFile?] = [nil, nil]
+    private var deckFormats: [AVAudioFormat?] = [nil, nil]
+    private var seekFrames: [AVAudioFramePosition] = [0, 0]
+    private var active = 0
     private var generation = 0
+
+    private var node: AVAudioPlayerNode { decks[active] }
+    private var file: AVAudioFile? { files[active] }
+
+    // Crossfade
+    let crossfade = CrossfadeSettings()
+    private struct Fade { let from: Int; let length: TimeInterval }
+    private var fade: Fade?
+    private var fadeTimer: AnyCancellable?
 
     private var bag = Set<AnyCancellable>()
     private var infoTask: Task<Void, Never>?
@@ -74,10 +86,16 @@ final class Player: NSObject, ObservableObject {
         super.init()
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         prepareFolder()
-        engine.attach(node)
+        engine.attach(deckMixer)
         engine.attach(eqNode)
-        engine.connect(node, to: eqNode, format: nil)
-        engine.connect(eqNode, to: engine.mainMixerNode, format: nil)
+        decks.forEach { engine.attach($0) }
+        let hw = engine.mainMixerNode.outputFormat(forBus: 0).sampleRate
+        let busFormat = AVAudioFormat(standardFormatWithSampleRate: hw > 0 ? hw : 44_100, channels: 2)
+        engine.connect(deckMixer, to: eqNode, format: busFormat)
+        engine.connect(eqNode, to: engine.mainMixerNode, format: busFormat)
+        for (i, deck) in decks.enumerated() {
+            engine.connect(deck, to: deckMixer, fromBus: 0, toBus: i, format: busFormat)
+        }
         setupRemoteControls()
         observeSession()
         reload()
@@ -87,6 +105,7 @@ final class Player: NSObject, ObservableObject {
             .sink { [weak self] _ in
                 guard let self, self.isPlaying else { return }
                 self.currentTime = self.nodeTime
+                self.checkCrossfade()
             }
             .store(in: &bag)
     }
@@ -166,45 +185,53 @@ final class Player: NSObject, ObservableObject {
         if let playlist { currentPlaylist = playlist }
         do {
             try AVAudioSession.sharedInstance().setActive(true)
-            let newFile = try AVAudioFile(forReading: track.url)
+            cancelFade()
             generation += 1
-            node.stop()
-
-            let format = newFile.processingFormat
-            if file?.processingFormat.sampleRate != format.sampleRate
-                || file?.processingFormat.channelCount != format.channelCount {
-                engine.stop()
-                engine.disconnectNodeOutput(node)
-                engine.disconnectNodeOutput(eqNode)
-                engine.connect(node, to: eqNode, format: format)
-                engine.connect(eqNode, to: engine.mainMixerNode, format: format)
-            }
-            file = newFile
+            decks.forEach { $0.stop() }
+            try load(track, into: active)
             if !engine.isRunning { try engine.start() }
-
-            duration = Double(newFile.length) / format.sampleRate
-            schedule(from: 0)
+            node.volume = 1
+            schedule(active, from: 0)
             node.play()
-            current = track
-            currentTime = 0
+            begin(track)
             isPlaying = true
-            loadInfo(for: track)
         } catch {
             print("Cannot play \(track.title): \(error)")
         }
     }
 
-    private func schedule(from frame: AVAudioFramePosition) {
-        guard let file else { return }
+    /// Opens a song on a deck, re-wiring the deck if the file's format differs.
+    private func load(_ track: Track, into i: Int) throws {
+        let newFile = try AVAudioFile(forReading: track.url)
+        let format = newFile.processingFormat
+        if deckFormats[i]?.sampleRate != format.sampleRate || deckFormats[i]?.channelCount != format.channelCount {
+            decks[i].stop()
+            engine.disconnectNodeOutput(decks[i])
+            engine.connect(decks[i], to: deckMixer, fromBus: 0, toBus: i, format: format)
+            deckFormats[i] = format
+        }
+        files[i] = newFile
+    }
+
+    /// Makes `track` the current song in the UI / lock screen.
+    private func begin(_ track: Track) {
+        current = track
+        duration = file.map { Double($0.length) / $0.processingFormat.sampleRate } ?? 0
+        currentTime = 0
+        loadInfo(for: track)
+    }
+
+    private func schedule(_ i: Int, from frame: AVAudioFramePosition) {
+        guard let file = files[i] else { return }
         let start = max(0, min(frame, file.length))
-        seekFrame = start
+        seekFrames[i] = start
         let count = AVAudioFrameCount(file.length - start)
         guard count > 0 else { return }
         let gen = generation
-        node.scheduleSegment(file, startingFrame: start, frameCount: count, at: nil,
-                             completionCallbackType: .dataPlayedBack) { [weak self] _ in
+        decks[i].scheduleSegment(file, startingFrame: start, frameCount: count, at: nil,
+                                 completionCallbackType: .dataPlayedBack) { [weak self] _ in
             Task { @MainActor in
-                guard let self, gen == self.generation else { return }
+                guard let self, gen == self.generation, i == self.active else { return }
                 self.next(auto: true)
             }
         }
@@ -214,20 +241,73 @@ final class Player: NSObject, ObservableObject {
 
     private var nodeTime: TimeInterval {
         guard let last = node.lastRenderTime, let t = node.playerTime(forNodeTime: last) else { return currentTime }
-        return min(Double(seekFrame + t.sampleTime) / sampleRate, duration)
+        return min(Double(seekFrames[active] + t.sampleTime) / sampleRate, duration)
     }
 
-    /// Restart the node at a given time (seek / after interruptions).
+    /// Restart the current song at a given time (seek / after interruptions).
     private func restart(at time: TimeInterval, playing: Bool) {
         guard file != nil else { return }
+        cancelFade()
         generation += 1
-        node.stop()
+        decks.forEach { $0.stop() }
         if !engine.isRunning { try? engine.start() }
-        schedule(from: AVAudioFramePosition(max(0, time) * sampleRate))
+        node.volume = 1
+        schedule(active, from: AVAudioFramePosition(max(0, time) * sampleRate))
         currentTime = max(0, min(time, duration))
         if playing { node.play() }
         isPlaying = playing
         updateNowPlaying()
+    }
+
+    // MARK: - Crossfade
+
+    private func checkCrossfade() {
+        let length = crossfade.seconds
+        guard length >= 1, fade == nil, current != nil, duration > length * 2 + 2 else { return }
+        let remaining = duration - currentTime
+        guard remaining <= length, remaining > 0.4, let upcoming = upcoming(auto: true) else { return }
+        beginCrossfade(to: upcoming, length: remaining)
+    }
+
+    private func beginCrossfade(to track: Track, length: TimeInterval) {
+        let from = active
+        let to = 1 - active
+        do { try load(track, into: to) } catch { return }
+
+        generation += 1          // the outgoing song's "finished" callback is ignored from now on
+        active = to
+        decks[to].volume = Float(crossfade.startVolume)
+        schedule(to, from: 0)
+        decks[to].play()
+        fade = Fade(from: from, length: max(length, 0.5))
+        begin(track)
+        updateNowPlaying()
+
+        fadeTimer = Timer.publish(every: 1.0 / 30, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in self?.stepFade() }
+    }
+
+    private func stepFade() {
+        guard let fade else { fadeTimer = nil; return }
+        guard isPlaying else { return }
+        let progress = min(max(nodeTime / fade.length, 0), 1)
+        let fadeIn = crossfade.smooth ? sin(progress * .pi / 2) : progress
+        let fadeOut = crossfade.smooth ? cos(progress * .pi / 2) : 1 - progress
+        let start = crossfade.startVolume
+        decks[active].volume = Float(start + (1 - start) * fadeIn)
+        decks[fade.from].volume = Float(fadeOut)
+        if progress >= 1 { cancelFade() }
+    }
+
+    /// Ends a running crossfade immediately: outgoing song stops, incoming song at full volume.
+    private func cancelFade() {
+        guard let fade else { return }
+        decks[fade.from].stop()
+        decks[fade.from].volume = 1
+        decks[active].volume = 1
+        self.fade = nil
+        fadeTimer = nil
     }
 
     func playPlaylist(_ playlist: Playlist, shuffled: Bool = false) {
@@ -267,11 +347,12 @@ final class Player: NSObject, ObservableObject {
         guard current != nil else { return }
         if isPlaying {
             currentTime = nodeTime
-            node.pause()
+            decks.forEach { $0.pause() }
             isPlaying = false
         } else {
             if !engine.isRunning { try? engine.start() }
             node.play()
+            if let fade { decks[fade.from].play() }
             isPlaying = true
         }
         updateNowPlaying()
@@ -284,9 +365,10 @@ final class Player: NSObject, ObservableObject {
     }
 
     private func unload() {
+        cancelFade()
         generation += 1
-        node.stop()
-        file = nil
+        decks.forEach { $0.stop() }
+        files = [nil, nil]
         current = nil
         isPlaying = false
         currentTime = 0
@@ -299,21 +381,25 @@ final class Player: NSObject, ObservableObject {
         restart(at: time, playing: isPlaying)
     }
 
-    func next(auto: Bool = false) {
-        if auto, repeatMode == .one, let current { play(current); return }
+    /// The song that would play next. nil = end of the playlist (repeat off).
+    private func upcoming(auto: Bool) -> Track? {
+        if auto, repeatMode == .one, let current { return current }
         let list = queue
-        guard !list.isEmpty else { return }
+        guard !list.isEmpty else { return nil }
         if shuffle {
             let others = list.filter { $0 != current }
-            play(others.randomElement() ?? list[0])
-            return
+            return others.randomElement() ?? list[0]
         }
-        guard let current, let i = list.firstIndex(of: current) else { play(list[0]); return }
-        if i + 1 < list.count {
-            play(list[i + 1])
-        } else if repeatMode != .off || !auto {
-            play(list[0])
-        } else {
+        guard let current, let i = list.firstIndex(of: current) else { return list[0] }
+        if i + 1 < list.count { return list[i + 1] }
+        if repeatMode != .off || !auto { return list[0] }
+        return nil
+    }
+
+    func next(auto: Bool = false) {
+        if let track = upcoming(auto: auto) {
+            play(track)
+        } else if auto {
             stop()
         }
     }
