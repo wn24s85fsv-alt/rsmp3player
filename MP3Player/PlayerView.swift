@@ -57,9 +57,10 @@ struct PlayerView: View {
                     }
                 )
                 HStack {
-                    Text(format(shownTime))
+                    // real time: a slowed song takes longer to play
+                    Text(format(shownTime / player.playbackRate))
                     Spacer()
-                    Text("-" + format(player.duration - shownTime))
+                    Text("-" + format((player.duration - shownTime) / player.playbackRate))
                 }
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)

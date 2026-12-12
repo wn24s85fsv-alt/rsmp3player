@@ -1,0 +1,154 @@
+import SwiftUI
+
+/// Every version of the app, newest first. New versions get added at the top.
+struct ChangelogEntry: Identifiable {
+    let version: String
+    let date: String
+    let new: [String]
+    var changed: [String] = []
+    var fixed: [String] = []
+    var removed: [String] = []
+    var id: String { version }
+}
+
+enum Changelog {
+    static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "5.0", date: "Dec 12, 2026",
+            new: ["Slowed + reverb: speed 0.70×–1.25× and reverb amount, with Slowed, Slowed + reverb and Sped up presets",
+                  "Volume leveling: every song is measured once and played at the same loudness (Quiet, Normal, Loud)",
+                  "Sleep timer: 5, 15, 30, 45 or 60 minutes or end of song, with a 10-second fade out",
+                  "Resume: the last song is ready where you left off when you open the app, with optional auto-play",
+                  "Update log (this screen)"],
+            changed: ["Lock screen and crossfade follow the slowed / sped up speed",
+                      "A limiter protects against distortion when songs are boosted"]),
+        ChangelogEntry(version: "4.9", date: "Dec 12, 2026",
+            new: ["Slots: hidden jackpot test (5 quick taps in the top-right corner)"],
+            changed: ["Russian roulette uses the iOS 🔫 emoji",
+                      "Magic mirror smoke now covers the whole mirror"]),
+        ChangelogEntry(version: "4.8", date: "Dec 12, 2026",
+            new: ["Magic 8-ball: shake to get an answer (20 classic answers + 3 extras)",
+                  "Roulette: European wheel with Red, Black, Even, Odd, 1–18, 19–36 and 0 bets",
+                  "Russian roulette: 1 in 6 chance with every pull",
+                  "Slots: lever, spinning reels and an exploding ♿♿♿ jackpot",
+                  "Magic mirror: smoke and a random message",
+                  "123: choose 1-10, 1-100 or 1-1000"],
+            changed: ["Settings can't be opened by shaking while in the games screen"]),
+        ChangelogEntry(version: "4.7", date: "Dec 12, 2026",
+            new: ["Games screen with tiles",
+                  "123: random number with the ♿ button",
+                  "Blackjack against the dealer with real rules (hit or stand)",
+                  "Gold $7 coin flip with three flips"]),
+        ChangelogEntry(version: "4.6", date: "Dec 12, 2026",
+            new: ["Triple-tap the home screen: knocked-out intro, heart confetti and \"have fun!!!\"",
+                  "New hidden screen behind the intro"]),
+        ChangelogEntry(version: "4.5", date: "Dec 12, 2026",
+            new: [],
+            fixed: ["Themes could get stuck on Image: the background preview was blocking taps",
+                    "Covers and artwork can no longer catch taps outside their frame"]),
+        ChangelogEntry(version: "4.4", date: "Dec 11, 2026",
+            new: ["Stats: Forgotten favourites (tap one to play it)"],
+            removed: ["Reset stats button"]),
+        ChangelogEntry(version: "4.3", date: "Dec 11, 2026",
+            new: ["Stats screen: hold the home screen for 3 seconds",
+                  "Most and least listened songs, top album, app time, last 7 days, listening hours, top artists, top playlists, most skipped, day streak"]),
+        ChangelogEntry(version: "4.2", date: "Dec 11, 2026",
+            new: ["Crossfade up to 15 seconds, with start volume and smooth curve options"],
+            changed: ["MP4 now opens Apple's video player in landscape"]),
+        ChangelogEntry(version: "4.1", date: "Dec 11, 2026",
+            new: [],
+            changed: ["Playlists start at the top of the screen"],
+            removed: ["Folder icon and hint text when there are no playlists"]),
+        ChangelogEntry(version: "4.0", date: "Dec 11, 2026",
+            new: ["App renamed to RSMP3 with a new icon",
+                  "\"welcome back.\" intro",
+                  "Shake the iPhone to open Settings",
+                  "MP4: play a video from the Files app"],
+            removed: ["Settings gear icon"]),
+        ChangelogEntry(version: "3.2", date: "Dec 11, 2026",
+            new: ["One-tap updates from Settings › Updates", "Signed builds with your developer certificate"]),
+        ChangelogEntry(version: "3.1", date: "Dec 11, 2026",
+            new: ["Previous button in the mini player",
+                  "Liquid Glass colors: presets, color picker and hex codes",
+                  "10-band equalizer with presets, including Lana and Juice"],
+            changed: ["Settings use dropdown menus with a plop animation",
+                      "New audio engine"],
+            fixed: ["Glass effect cutting off the play button"]),
+        ChangelogEntry(version: "3.0", date: "Dec 11, 2026",
+            new: ["Minimal home screen with playlist covers",
+                  "Folder image becomes the playlist cover",
+                  "Full player with cover art, shuffle, repeat and stop",
+                  "Lyrics from .lrc / .lyric / .txt files",
+                  "Themes: OLED, Liquid Glass, Image"],
+            removed: ["In-app import, + and folder buttons", "Songs outside playlist folders"]),
+        ChangelogEntry(version: "2.0", date: "Dec 11, 2026",
+            new: ["RSMP3 folder visible in the Files app",
+                  "Playlists as folders", "Version number in the app"]),
+        ChangelogEntry(version: "1.0", date: "Dec 11, 2026",
+            new: ["First version: MP3 list, playback in the background, lock screen controls, shuffle and repeat"],
+            fixed: ["Import from the Files app (1.1, 1.2)"])
+    ]
+}
+
+struct UpdateLogView: View {
+    @Environment(\.dismiss) private var dismiss
+    private let installed = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 14) {
+                    BackArrow { dismiss() }
+                    Text("Update log").font(.title2.weight(.bold))
+                }
+                .padding(.bottom, 6)
+
+                ForEach(Changelog.entries) { entry in
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Version \(entry.version)").font(.headline)
+                            if entry.version == installed {
+                                Text("installed")
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color.white.opacity(0.15), in: Capsule())
+                            }
+                            Spacer()
+                            Text(entry.date).font(.caption).foregroundStyle(.secondary)
+                        }
+                        section("New", entry.new)
+                        section("Changed", entry.changed)
+                        section("Fixed", entry.fixed)
+                        section("Removed", entry.removed)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .themedSurface(cornerRadius: 20)
+                }
+            }
+            .padding(16)
+        }
+        .background(ThemeBackground())
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    @ViewBuilder
+    private func section(_ title: String, _ items: [String]) -> some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title.uppercased())
+                    .font(.caption2.weight(.bold))
+                    .tracking(1.2)
+                    .foregroundStyle(.secondary)
+                ForEach(items, id: \.self) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("•")
+                        Text(item).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.subheadline)
+                }
+            }
+        }
+    }
+}

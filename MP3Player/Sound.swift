@@ -1,0 +1,155 @@
+import Foundation
+import AVFoundation
+
+/// Options for slowed + reverb, volume leveling and resume. Saved automatically.
+@MainActor
+final class PlaybackSettings: ObservableObject {
+    enum LevelMode: Int, CaseIterable, Identifiable {
+        case quiet, normal, loud
+        var id: Int { rawValue }
+        var name: String { ["Quiet", "Normal", "Loud"][rawValue] }
+        /// Target loudness in dB (unweighted, close to LUFS for music)
+        var target: Double { [-20, -16, -12][rawValue] }
+    }
+
+    @Published var slowed: Bool { didSet { save("slowed", slowed) } }
+    @Published var speed: Double { didSet { save("speed", speed) } }          // 0.70 … 1.25
+    @Published var reverb: Double { didSet { save("reverb", reverb) } }       // 0 … 1
+    @Published var leveling: Bool { didSet { save("leveling", leveling) } }
+    @Published var levelMode: LevelMode { didSet { save("levelMode", levelMode.rawValue) } }
+    @Published var resume: Bool { didSet { save("resume", resume) } }
+    @Published var autoPlay: Bool { didSet { save("autoPlay", autoPlay) } }
+
+    /// Called after any change so the player can apply it.
+    var onChange: (() -> Void)?
+
+    var levelTarget: Double { levelMode.target }
+
+    init() {
+        let d = UserDefaults.standard
+        slowed = d.object(forKey: "pb.slowed") as? Bool ?? false
+        speed = d.object(forKey: "pb.speed") as? Double ?? 0.85
+        reverb = d.object(forKey: "pb.reverb") as? Double ?? 0.4
+        leveling = d.object(forKey: "pb.leveling") as? Bool ?? false
+        levelMode = LevelMode(rawValue: d.object(forKey: "pb.levelMode") as? Int ?? 1) ?? .normal
+        resume = d.object(forKey: "pb.resume") as? Bool ?? true
+        autoPlay = d.object(forKey: "pb.autoPlay") as? Bool ?? false
+    }
+
+    private func save(_ key: String, _ value: Any) {
+        UserDefaults.standard.set(value, forKey: "pb." + key)
+        onChange?()
+    }
+
+    func applyPreset(speed: Double, reverb: Double) {
+        self.speed = speed
+        self.reverb = reverb
+        slowed = true
+    }
+
+    var slowedSummary: String {
+        guard slowed else { return "Off" }
+        return String(format: "%.2f×", speed)
+    }
+}
+
+/// Measures how loud each song is (once) and remembers it.
+@MainActor
+final class LoudnessStore {
+    private struct Entry: Codable {
+        let modified: Date
+        let loudness: Double
+    }
+
+    private var cache: [String: Entry] = [:]
+    private var queue: [URL] = []
+    private var running = false
+    var onMeasured: ((URL) -> Void)?
+
+    private let fileURL: URL = {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("loudness.json")
+    }()
+
+    init() {
+        if let raw = try? Data(contentsOf: fileURL),
+           let decoded = try? JSONDecoder().decode([String: Entry].self, from: raw) {
+            cache = decoded
+        }
+    }
+
+    private static func modified(_ url: URL) -> Date {
+        (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+    }
+
+    func loudness(for url: URL) -> Double? {
+        guard let entry = cache[url.path], entry.modified == Self.modified(url) else { return nil }
+        return entry.loudness
+    }
+
+    func request(_ urls: [URL]) {
+        for url in urls where loudness(for: url) == nil && !queue.contains(url) {
+            queue.append(url)
+        }
+        runNext()
+    }
+
+    private func runNext() {
+        guard !running, !queue.isEmpty else { return }
+        running = true
+        let url = queue.removeFirst()
+        Task.detached(priority: .utility) {
+            let value = LoudnessStore.measure(url: url)
+            await MainActor.run {
+                if let value {
+                    self.cache[url.path] = Entry(modified: LoudnessStore.modified(url), loudness: value)
+                    if let raw = try? JSONEncoder().encode(self.cache) {
+                        try? raw.write(to: self.fileURL, options: .atomic)
+                    }
+                    self.onMeasured?(url)
+                }
+                self.running = false
+                self.runNext()
+            }
+        }
+    }
+
+    /// Gated average loudness of the whole song in dB (similar to how streaming apps measure it).
+    nonisolated static func measure(url: URL) -> Double? {
+        guard let file = try? AVAudioFile(forReading: url) else { return nil }
+        let format = file.processingFormat
+        let blockFrames = AVAudioFrameCount(max(1, format.sampleRate * 0.4))
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: blockFrames) else { return nil }
+        let channels = Int(format.channelCount)
+        var blocks: [Double] = []
+
+        while file.framePosition < file.length {
+            do { try file.read(into: buffer, frameCount: blockFrames) } catch { break }
+            let n = Int(buffer.frameLength)
+            guard n > 0, let data = buffer.floatChannelData else { break }
+            var sum = 0.0
+            var count = 0
+            for c in 0..<channels {
+                let samples = data[c]
+                var i = 0
+                while i < n {
+                    let v = Double(samples[i])
+                    sum += v * v
+                    count += 1
+                    i += 2            // every other sample is plenty for loudness
+                }
+            }
+            if count > 0 { blocks.append(sum / Double(count)) }
+        }
+
+        func db(_ ms: Double) -> Double { 10 * log10(ms + 1e-12) }
+        let audible = blocks.filter { db($0) > -70 }
+        guard !audible.isEmpty else { return nil }
+        let firstMean = audible.reduce(0, +) / Double(audible.count)
+        let gate = db(firstMean) - 10
+        let gated = audible.filter { db($0) > gate }
+        let mean = gated.isEmpty ? firstMean : gated.reduce(0, +) / Double(gated.count)
+        return db(mean)
+    }
+}

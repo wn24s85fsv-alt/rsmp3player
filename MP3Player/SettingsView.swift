@@ -92,6 +92,11 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                     .themedSurface(cornerRadius: 20)
 
+                    SlowedSection()
+                    LevelingSection()
+                    SleepTimerSection()
+                    ResumeSection()
+
                     // MP4 (hidden video player)
                     VStack(spacing: 0) {
                         Button {
@@ -241,6 +246,14 @@ private struct UpdateDropdown: View {
             }
             .buttonStyle(.plain)
             .disabled(updater.state == .checking)
+
+            NavigationLink {
+                UpdateLogView()
+            } label: {
+                Label("Update log", systemImage: "list.bullet.rectangle")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.plain)
         }
         .padding(16)
         .padding(.leading, 36)
@@ -425,6 +438,203 @@ private struct BackgroundImagePicker: View {
                     themes.setBackground(data: data)
                 }
             }
+        }
+    }
+}
+
+
+// MARK: - Reusable dropdown card
+
+private struct DropdownCard<Content: View>: View {
+    let icon: String
+    let title: String
+    let value: String
+    @ViewBuilder let content: () -> Content
+    @State private var open = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button {
+                withAnimation(plop) { open.toggle() }
+            } label: {
+                SettingsRow(icon: icon, title: title, value: value) {
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                }
+            }
+            .buttonStyle(.plain)
+
+            if open {
+                VStack(alignment: .leading, spacing: 14) {
+                    Divider().opacity(0.4)
+                    content()
+                }
+                .padding(16)
+                .transition(.asymmetric(
+                    insertion: .scale(scale: 0.6, anchor: .top).combined(with: .opacity),
+                    removal: .scale(scale: 0.9, anchor: .top).combined(with: .opacity)))
+            }
+        }
+        .themedSurface(cornerRadius: 20)
+    }
+}
+
+/// Rounded option button used inside the dropdowns.
+private struct Chip: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            withAnimation(plop) { action() }
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(selected ? .bold : .regular))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(Color.white.opacity(selected ? 0.18 : 0.07),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(selected ? 0.8 : 0), lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Slowed + reverb
+
+private struct SlowedSection: View {
+    @EnvironmentObject private var player: Player
+
+    var body: some View {
+        SlowedContent(settings: player.settings)
+    }
+}
+
+private struct SlowedContent: View {
+    @ObservedObject var settings: PlaybackSettings
+
+    var body: some View {
+        DropdownCard(icon: "tortoise", title: "Slowed + reverb", value: settings.slowedSummary) {
+            Toggle("On", isOn: $settings.slowed).font(.subheadline.weight(.semibold))
+
+            HStack(spacing: 8) {
+                Chip(title: "Slowed", selected: settings.slowed && abs(settings.speed - 0.85) < 0.001 && settings.reverb < 0.01) {
+                    settings.applyPreset(speed: 0.85, reverb: 0)
+                }
+                Chip(title: "Slowed + reverb", selected: settings.slowed && abs(settings.speed - 0.85) < 0.001 && abs(settings.reverb - 0.5) < 0.001) {
+                    settings.applyPreset(speed: 0.85, reverb: 0.5)
+                }
+                Chip(title: "Sped up", selected: settings.slowed && abs(settings.speed - 1.2) < 0.001) {
+                    settings.applyPreset(speed: 1.2, reverb: 0)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Speed").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text(String(format: "%.2f×", settings.speed)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                Slider(value: $settings.speed, in: 0.7...1.25, step: 0.01)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Reverb").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text("\(Int((settings.reverb * 100).rounded())) %").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                Slider(value: $settings.reverb, in: 0...1, step: 0.01)
+            }
+            .disabled(!settings.slowed)
+            .opacity(settings.slowed ? 1 : 0.4)
+
+            Text("Slower speeds also make voices deeper, like the classic slowed edits.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Volume leveling
+
+private struct LevelingSection: View {
+    @EnvironmentObject private var player: Player
+    var body: some View { LevelingContent(settings: player.settings) }
+}
+
+private struct LevelingContent: View {
+    @ObservedObject var settings: PlaybackSettings
+
+    var body: some View {
+        DropdownCard(icon: "speaker.wave.2", title: "Volume leveling",
+                     value: settings.leveling ? settings.levelMode.name : "Off") {
+            Toggle("On", isOn: $settings.leveling).font(.subheadline.weight(.semibold))
+            HStack(spacing: 8) {
+                ForEach(PlaybackSettings.LevelMode.allCases) { mode in
+                    Chip(title: mode.name, selected: settings.leveling && settings.levelMode == mode) {
+                        settings.levelMode = mode
+                        settings.leveling = true
+                    }
+                }
+            }
+            Text("Each song is measured once, then quiet and loud songs play at the same volume.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Sleep timer
+
+private struct SleepTimerSection: View {
+    @EnvironmentObject private var player: Player
+    private let options = [5, 15, 30, 45, 60]
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            DropdownCard(icon: "moon", title: "Sleep timer", value: summary) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                    ForEach(options, id: \.self) { minutes in
+                        Chip(title: "\(minutes) min", selected: false) { player.setSleepTimer(minutes: minutes) }
+                    }
+                    Chip(title: "End of song", selected: player.sleepAtEndOfSong) { player.setSleepAtEndOfSong() }
+                }
+                Chip(title: "Off", selected: player.sleepEnd == nil && !player.sleepAtEndOfSong) {
+                    player.setSleepTimer(minutes: nil)
+                }
+                Text("The music fades out over the last 10 seconds, then pauses.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var summary: String {
+        if player.sleepAtEndOfSong { return "End of song" }
+        guard let end = player.sleepEnd else { return "Off" }
+        let s = max(0, Int(end.timeIntervalSinceNow))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+// MARK: - Resume
+
+private struct ResumeSection: View {
+    @EnvironmentObject private var player: Player
+    var body: some View { ResumeContent(settings: player.settings) }
+}
+
+private struct ResumeContent: View {
+    @ObservedObject var settings: PlaybackSettings
+
+    var body: some View {
+        DropdownCard(icon: "play.circle", title: "Resume", value: settings.resume ? "On" : "Off") {
+            Toggle("Resume last song", isOn: $settings.resume).font(.subheadline.weight(.semibold))
+            Toggle("Auto-play on launch", isOn: $settings.autoPlay).font(.subheadline.weight(.semibold))
+                .disabled(!settings.resume)
+                .opacity(settings.resume ? 1 : 0.4)
+            Text("When you open the app, your last song is ready exactly where you stopped.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 }

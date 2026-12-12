@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import AudioToolbox
 import MediaPlayer
 import Combine
 import UIKit
@@ -58,11 +59,35 @@ final class Player: NSObject, ObservableObject {
     static let audioExtensions: Set<String> = ["mp3", "m4a", "aac", "wav", "aiff", "aif", "flac", "caf"]
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "webp"]
 
-    // Audio engine: two decks (for crossfades) → deck mixer → 10-band EQ → output
+    // Audio engine:
+    // two decks (crossfade) → deck mixer → leveling boost → speed → 10-band EQ → reverb → limiter → output
     private let engine = AVAudioEngine()
     private let decks = [AVAudioPlayerNode(), AVAudioPlayerNode()]
     private let deckMixer = AVAudioMixerNode()
+    private let boostNode = AVAudioUnitEQ(numberOfBands: 1)
+    private let varispeed = AVAudioUnitVarispeed()
     let eqNode = AVAudioUnitEQ(numberOfBands: 10)
+    private let reverb = AVAudioUnitReverb()
+    private let limiter = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(
+        componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_PeakLimiter,
+        componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
+
+    // Sound / playback options (slowed + reverb, leveling, resume)
+    let settings = PlaybackSettings()
+    let loudness = LoudnessStore()
+    @Published private(set) var playbackRate: Double = 1
+    private var rateTask: Task<Void, Never>?
+    private var deckFade: [Double] = [1, 1]          // crossfade volume per deck
+    private var deckLevel: [Double] = [0, 0]         // current leveling correction (dB)
+    private var deckLevelTarget: [Double] = [0, 0]
+    private var deckURL: [URL?] = [nil, nil]
+
+    // Sleep timer
+    @Published private(set) var sleepEnd: Date?
+    @Published private(set) var sleepAtEndOfSong = false
+
+    // Resume
+    private var lastResumeSave = Date.distantPast
     private var files: [AVAudioFile?] = [nil, nil]
     private var deckFormats: [AVAudioFormat?] = [nil, nil]
     private var seekFrames: [AVAudioFramePosition] = [0, 0]
@@ -89,19 +114,29 @@ final class Player: NSObject, ObservableObject {
         super.init()
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         prepareFolder()
-        engine.attach(deckMixer)
-        engine.attach(eqNode)
+        [deckMixer, boostNode, varispeed, eqNode, reverb, limiter].forEach { engine.attach($0) }
         decks.forEach { engine.attach($0) }
         let hw = engine.mainMixerNode.outputFormat(forBus: 0).sampleRate
         let busFormat = AVAudioFormat(standardFormatWithSampleRate: hw > 0 ? hw : 44_100, channels: 2)
-        engine.connect(deckMixer, to: eqNode, format: busFormat)
-        engine.connect(eqNode, to: engine.mainMixerNode, format: busFormat)
+        engine.connect(deckMixer, to: boostNode, format: busFormat)
+        engine.connect(boostNode, to: varispeed, format: busFormat)
+        engine.connect(varispeed, to: eqNode, format: busFormat)
+        engine.connect(eqNode, to: reverb, format: busFormat)
+        engine.connect(reverb, to: limiter, format: busFormat)
+        engine.connect(limiter, to: engine.mainMixerNode, format: busFormat)
         for (i, deck) in decks.enumerated() {
             engine.connect(deck, to: deckMixer, fromBus: 0, toBus: i, format: busFormat)
         }
+        boostNode.bands[0].bypass = true
+        reverb.loadFactoryPreset(.largeHall2)
+        settings.onChange = { [weak self] in self?.applyEffects() }
+        loudness.onMeasured = { [weak self] url in self?.loudnessMeasured(url) }
+        applyEffects()
+
         setupRemoteControls()
         observeSession()
         reload()
+        restoreResume()
 
         Timer.publish(every: 0.25, on: .main, in: .common)
             .autoconnect()
@@ -110,10 +145,13 @@ final class Player: NSObject, ObservableObject {
                 let now = Date()
                 let dt = min(now.timeIntervalSince(self.lastTick), 1)
                 self.lastTick = now
+                self.glideLevels()
                 guard self.isPlaying else { return }
                 self.currentTime = self.nodeTime
                 self.stats.listened(dt)
+                self.checkSleepTimer()
                 self.checkCrossfade()
+                if now.timeIntervalSince(self.lastResumeSave) > 5 { self.saveResume() }
             }
             .store(in: &bag)
     }
@@ -198,11 +236,13 @@ final class Player: NSObject, ObservableObject {
             decks.forEach { $0.stop() }
             try load(track, into: active)
             if !engine.isRunning { try engine.start() }
-            node.volume = 1
+            deckFade[active] = 1
+            applyDeckVolumes()
             schedule(active, from: 0)
             node.play()
             begin(track)
             isPlaying = true
+            saveResume()
         } catch {
             print("Cannot play \(track.title): \(error)")
         }
@@ -219,6 +259,10 @@ final class Player: NSObject, ObservableObject {
             deckFormats[i] = format
         }
         files[i] = newFile
+        deckURL[i] = track.url
+        // Leveling: use the measured loudness (or measure it now)
+        deckLevelTarget[i] = levelCorrection(for: track.url)
+        deckLevel[i] = deckLevelTarget[i]
     }
 
     /// Makes `track` the current song in the UI / lock screen.
@@ -265,21 +309,26 @@ final class Player: NSObject, ObservableObject {
         generation += 1
         decks.forEach { $0.stop() }
         if !engine.isRunning { try? engine.start() }
-        node.volume = 1
+        deckFade[active] = 1
+        applyDeckVolumes()
         schedule(active, from: AVAudioFramePosition(max(0, time) * sampleRate))
         currentTime = max(0, min(time, duration))
         if playing { node.play() }
         isPlaying = playing
         updateNowPlaying()
+        saveResume()
     }
 
     // MARK: - Crossfade
 
     private func checkCrossfade() {
         let length = crossfade.seconds
-        guard length >= 1, fade == nil, current != nil, duration > length * 2 + 2 else { return }
+        guard length >= 1, fade == nil, current != nil, !sleepAtEndOfSong else { return }
+        // crossfade length is in real seconds; convert to song time when slowed / sped up
+        let songLength = length * playbackRate
+        guard duration > songLength * 2 + 2 else { return }
         let remaining = duration - currentTime
-        guard remaining <= length, remaining > 0.4, let upcoming = upcoming(auto: true) else { return }
+        guard remaining <= songLength, remaining > 0.4, let upcoming = upcoming(auto: true) else { return }
         beginCrossfade(to: upcoming, length: remaining)
     }
 
@@ -290,7 +339,8 @@ final class Player: NSObject, ObservableObject {
 
         generation += 1          // the outgoing song's "finished" callback is ignored from now on
         active = to
-        decks[to].volume = Float(crossfade.startVolume)
+        deckFade[to] = crossfade.startVolume
+        applyDeckVolumes()
         schedule(to, from: 0)
         decks[to].play()
         fade = Fade(from: from, length: max(length, 0.5))
@@ -309,8 +359,9 @@ final class Player: NSObject, ObservableObject {
         let fadeIn = crossfade.smooth ? sin(progress * .pi / 2) : progress
         let fadeOut = crossfade.smooth ? cos(progress * .pi / 2) : 1 - progress
         let start = crossfade.startVolume
-        decks[active].volume = Float(start + (1 - start) * fadeIn)
-        decks[fade.from].volume = Float(fadeOut)
+        deckFade[active] = start + (1 - start) * fadeIn
+        deckFade[fade.from] = fadeOut
+        applyDeckVolumes()
         if progress >= 1 { cancelFade() }
     }
 
@@ -318,10 +369,160 @@ final class Player: NSObject, ObservableObject {
     private func cancelFade() {
         guard let fade else { return }
         decks[fade.from].stop()
-        decks[fade.from].volume = 1
-        decks[active].volume = 1
+        deckFade = [1, 1]
+        applyDeckVolumes()
         self.fade = nil
         fadeTimer = nil
+    }
+
+    // MARK: - Effects (slowed + reverb, volume leveling)
+
+    private func applyEffects() {
+        let target = settings.slowed ? settings.speed : 1
+        playbackRate = target
+        rampRate(to: Float(target))
+        reverb.wetDryMix = Float(settings.reverb * 60)
+        reverb.bypass = !settings.slowed || settings.reverb < 0.01
+        boostNode.globalGain = settings.leveling ? 9 : 0
+        for i in 0..<2 {
+            if let url = deckURL[i] {
+                deckLevelTarget[i] = levelCorrection(for: url)
+                deckLevel[i] = deckLevelTarget[i]
+            }
+        }
+        applyDeckVolumes()
+        updateNowPlaying()
+    }
+
+    /// Glides the speed over ~0.5 s instead of jumping.
+    private func rampRate(to target: Float) {
+        rateTask?.cancel()
+        let startRate = varispeed.rate
+        rateTask = Task { [weak self] in
+            for step in 1...15 {
+                try? await Task.sleep(nanoseconds: 33_000_000)
+                guard let self, !Task.isCancelled else { return }
+                let p = Float(step) / 15
+                self.varispeed.rate = startRate + (target - startRate) * p
+            }
+        }
+    }
+
+    /// dB correction for a song so it plays at the chosen loudness (±9 dB).
+    private func levelCorrection(for url: URL) -> Double {
+        guard settings.leveling else { return 0 }
+        guard let measured = loudness.loudness(for: url) else {
+            loudness.request([url])
+            return 0
+        }
+        return min(9, max(-9, settings.levelTarget - measured))
+    }
+
+    private func loudnessMeasured(_ url: URL) {
+        for i in 0..<2 where deckURL[i] == url {
+            deckLevelTarget[i] = levelCorrection(for: url)   // glides there in glideLevels()
+        }
+    }
+
+    /// Moves the leveling correction smoothly towards its target (called 4×/s).
+    private func glideLevels() {
+        var changed = false
+        for i in 0..<2 where deckLevel[i] != deckLevelTarget[i] {
+            let diff = deckLevelTarget[i] - deckLevel[i]
+            deckLevel[i] += max(-1, min(1, diff))
+            changed = true
+        }
+        if changed { applyDeckVolumes() }
+    }
+
+    /// Deck volume = crossfade position × leveling correction (the boost node adds +9 dB headroom).
+    private func applyDeckVolumes() {
+        for i in 0..<2 {
+            let level = settings.leveling ? pow(10, (deckLevel[i] - 9) / 20) : 1
+            decks[i].volume = Float(max(0, min(1, deckFade[i] * level)))
+        }
+    }
+
+    /// Measure a whole playlist in the background so it's ready before you play it.
+    func prescan(_ playlist: Playlist) {
+        guard settings.leveling else { return }
+        loudness.request(playlist.tracks.map(\.url))
+    }
+
+    // MARK: - Sleep timer
+
+    func setSleepTimer(minutes: Int?) {
+        sleepAtEndOfSong = false
+        sleepEnd = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
+        engine.mainMixerNode.outputVolume = 1
+    }
+
+    func setSleepAtEndOfSong() {
+        sleepEnd = nil
+        sleepAtEndOfSong = true
+        engine.mainMixerNode.outputVolume = 1
+    }
+
+    private func checkSleepTimer() {
+        guard let end = sleepEnd else { return }
+        let remaining = end.timeIntervalSinceNow
+        if remaining <= 0 {
+            pause()
+            sleepEnd = nil
+            engine.mainMixerNode.outputVolume = 1
+        } else if remaining < 10 {
+            engine.mainMixerNode.outputVolume = Float(remaining / 10)   // fade out over the last 10 s
+        }
+    }
+
+    // MARK: - Resume
+
+    func saveResume() {
+        lastResumeSave = Date()
+        guard let current, let playlist = currentPlaylist else { return }
+        let state: [String: Any] = [
+            "track": statsKey(current),
+            "playlist": playlist.name,
+            "position": currentTime,
+            "shuffle": shuffle,
+            "repeat": repeatMode.rawValue
+        ]
+        UserDefaults.standard.set(state, forKey: "resume")
+    }
+
+    private func restoreResume() {
+        guard settings.resume,
+              let state = UserDefaults.standard.dictionary(forKey: "resume"),
+              let key = state["track"] as? String,
+              let playlistName = state["playlist"] as? String,
+              let playlist = playlists.first(where: { $0.name == playlistName }),
+              let track = playlist.tracks.first(where: { statsKey($0) == key }) else { return }
+        do {
+            currentPlaylist = playlist
+            shuffle = state["shuffle"] as? Bool ?? false
+            repeatMode = RepeatMode(rawValue: state["repeat"] as? String ?? "") ?? .all
+            try load(track, into: active)
+            begin(track)
+            var position = state["position"] as? Double ?? 0
+            if position > duration - 5 { position = 0 }
+            // Get the song ready without starting the audio engine,
+            // so opening the app doesn't stop music from other apps.
+            generation += 1
+            deckFade[active] = 1
+            applyDeckVolumes()
+            schedule(active, from: AVAudioFramePosition(position * sampleRate))
+            currentTime = position
+            isPlaying = false
+            if settings.autoPlay {
+                try? AVAudioSession.sharedInstance().setActive(true)
+                try engine.start()
+                node.play()
+                isPlaying = true
+            }
+            updateNowPlaying()
+        } catch {
+            return
+        }
     }
 
     func playPlaylist(_ playlist: Playlist, shuffled: Bool = false) {
@@ -367,7 +568,10 @@ final class Player: NSObject, ObservableObject {
             currentTime = nodeTime
             decks.forEach { $0.pause() }
             isPlaying = false
+            saveResume()
         } else {
+            if let end = sleepEnd, end <= Date() { sleepEnd = nil }
+            if sleepEnd == nil { engine.mainMixerNode.outputVolume = 1 }
             if !engine.isRunning { try? engine.start() }
             node.play()
             if let fade { decks[fade.from].play() }
@@ -415,6 +619,11 @@ final class Player: NSObject, ObservableObject {
     }
 
     func next(auto: Bool = false) {
+        if auto && sleepAtEndOfSong {
+            sleepAtEndOfSong = false
+            stop()
+            return
+        }
         if !auto { stats.markSkipIfNeeded() }
         if let track = upcoming(auto: auto) {
             play(track)
@@ -483,7 +692,7 @@ final class Player: NSObject, ObservableObject {
             MPMediaItemPropertyTitle: title,
             MPMediaItemPropertyPlaybackDuration: duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? playbackRate : 0.0
         ]
         if let artist { info[MPMediaItemPropertyArtist] = artist }
         if let name = currentPlaylist?.name { info[MPMediaItemPropertyAlbumTitle] = name }

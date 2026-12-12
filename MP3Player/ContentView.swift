@@ -62,6 +62,7 @@ struct ContentView: View {
         .task { await updater.check() }
         .onChange(of: scenePhase) { _, phase in
             player.stats.setForeground(phase == .active)
+            if phase != .active { player.saveResume() }
             if phase == .active {
                 player.reload()
                 Task { await updater.check() }
@@ -241,6 +242,7 @@ struct PlaylistView: View {
             .padding(.bottom, 20)
         }
         .refreshable { player.reload() }
+        .onAppear { player.prescan(live) }
         .background(ThemeBackground())
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
