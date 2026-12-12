@@ -1,25 +1,117 @@
 import SwiftUI
 
-/// Hidden screen reached by triple-tapping the home screen. Contents to come.
+/// Hidden games screen reached by triple-tapping the home screen.
 struct FunView: View {
     let onBack: () -> Void
 
+    enum Game { case number, blackjack, coin }
+    @State private var game: Game?
+
+    private let columns = Array(repeating: GridItem(.fixed(100), spacing: 18), count: 3)
+
     var body: some View {
+        ZStack {
+            switch game {
+            case nil:
+                hub.transition(.opacity)
+            case .number?:
+                RandomNumberGame { open(nil) }.transition(.opacity)
+            case .blackjack?:
+                BlackjackGame { open(nil) }.transition(.opacity)
+            case .coin?:
+                CoinFlipGame { open(nil) }.transition(.opacity)
+            }
+        }
+    }
+
+    private func open(_ newGame: Game?) {
+        withAnimation(.easeInOut(duration: 0.3)) { game = newGame }
+    }
+
+    private var hub: some View {
         ZStack(alignment: .topLeading) {
             ThemeBackground()
-
-            Button(action: onBack) {
-                Image(systemName: "arrow.left")
-                    .font(.title3.weight(.semibold))
-                    .frame(width: 44, height: 44)
-                    .themedSurface(cornerRadius: 22)
+            VStack(alignment: .leading, spacing: 28) {
+                BackArrow(action: onBack)
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
+                    GameTile { open(.number) } content: {
+                        Text("123").font(.system(size: 30, weight: .bold, design: .rounded))
+                    }
+                    GameTile { open(.blackjack) } content: {
+                        ZStack {
+                            MiniCard(label: "K", suit: "♥").rotationEffect(.degrees(-12)).offset(x: -10)
+                            MiniCard(label: "A", suit: "♠").rotationEffect(.degrees(10)).offset(x: 10)
+                        }
+                    }
+                    GameTile { open(.coin) } content: {
+                        CoinFace(heads: false, size: 62)
+                    }
+                }
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
-            .padding(.leading, 16)
+            .padding(.horizontal, 16)
             .padding(.top, 8)
         }
     }
 }
+
+struct BackArrow: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.left")
+                .font(.title3.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .themedSurface(cornerRadius: 22)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct GameTile<Content: View>: View {
+    let action: () -> Void
+    @ViewBuilder let content: () -> Content
+    @State private var pressed = false
+
+    var body: some View {
+        Button(action: action) {
+            content()
+                .frame(width: 100, height: 100)
+                .themedSurface(cornerRadius: 24)
+                .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(PlopButtonStyle())
+    }
+}
+
+/// Small squash-and-pop when pressed.
+struct PlopButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.5), value: configuration.isPressed)
+    }
+}
+
+private struct MiniCard: View {
+    let label: String
+    let suit: String
+    var body: some View {
+        RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .fill(Color.white)
+            .frame(width: 34, height: 48)
+            .overlay {
+                VStack(spacing: 0) {
+                    Text(label).font(.system(size: 14, weight: .bold, design: .serif))
+                    Text(suit).font(.system(size: 14))
+                }
+                .foregroundStyle(suit == "♥" || suit == "♦" ? Color.red : Color.black)
+            }
+            .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+    }
+}
+
+// MARK: - Intro: knocked out → hearts → "have fun!!!"
 
 /// "Knocked out" → darkness → heart confetti → "have fun!!!" → wake up.
 struct KnockoutIntro: View {
