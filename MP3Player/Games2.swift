@@ -167,63 +167,81 @@ struct RouletteWheel: View {
     let size: CGFloat
 
     var body: some View {
-        Canvas { ctx, canvasSize in
-            let c = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
-            let r = min(canvasSize.width, canvasSize.height) / 2
-            let seg = 2 * Double.pi / 37
-
-            // Wooden rim
-            ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
-                     with: .linearGradient(Gradient(colors: [Color(red: 0.5, green: 0.28, blue: 0.12),
-                                                            Color(red: 0.25, green: 0.12, blue: 0.04)]),
-                                           startPoint: CGPoint(x: c.x, y: c.y - r), endPoint: CGPoint(x: c.x, y: c.y + r)))
-            // Ball track
-            let track = r * 0.9
-            ctx.fill(Path(ellipseIn: CGRect(x: c.x - track, y: c.y - track, width: 2 * track, height: 2 * track)),
-                     with: .color(Color(red: 0.16, green: 0.1, blue: 0.06)))
-
-            // Pockets
-            let outer = r * 0.8, inner = r * 0.52
-            for (k, n) in Roulette.order.enumerated() {
-                let mid = -Double.pi / 2 + Double(k) * seg
-                var wedge = Path()
-                wedge.addArc(center: c, radius: outer, startAngle: .radians(mid - seg / 2), endAngle: .radians(mid + seg / 2), clockwise: false)
-                wedge.addArc(center: c, radius: inner, startAngle: .radians(mid + seg / 2), endAngle: .radians(mid - seg / 2), clockwise: true)
-                wedge.closeSubpath()
-                ctx.fill(wedge, with: .color(Roulette.color(n)))
-                ctx.stroke(wedge, with: .color(Color(red: 0.85, green: 0.7, blue: 0.35).opacity(0.8)), lineWidth: 0.8)
-
-                if size > 120 {
-                    var label = ctx
-                    label.translateBy(x: c.x + cos(mid) * r * 0.72, y: c.y + sin(mid) * r * 0.72)
-                    label.rotate(by: .radians(mid + Double.pi / 2))
-                    label.draw(Text("\(n)").font(.system(size: size * 0.035, weight: .bold)).foregroundColor(.white),
-                               at: .zero)
-                }
-            }
-
-            // Hub
-            let hub = inner * 0.98
-            ctx.fill(Path(ellipseIn: CGRect(x: c.x - hub, y: c.y - hub, width: 2 * hub, height: 2 * hub)),
-                     with: .radialGradient(Gradient(colors: [Color(red: 0.55, green: 0.32, blue: 0.15),
-                                                            Color(red: 0.28, green: 0.14, blue: 0.05)]),
-                                           center: c, startRadius: 0, endRadius: hub))
-            // Turret with four spokes
-            for k in 0..<4 {
-                let a = Double(k) * Double.pi / 2
-                var spoke = Path()
-                spoke.move(to: c)
-                spoke.addLine(to: CGPoint(x: c.x + cos(a) * hub * 0.75, y: c.y + sin(a) * hub * 0.75))
-                ctx.stroke(spoke, with: .color(Color(red: 0.95, green: 0.8, blue: 0.4)), style: StrokeStyle(lineWidth: max(1.5, size * 0.012), lineCap: .round))
-                let knob = CGRect(x: c.x + cos(a) * hub * 0.75 - size * 0.012, y: c.y + sin(a) * hub * 0.75 - size * 0.012,
-                                  width: size * 0.024, height: size * 0.024)
-                ctx.fill(Path(ellipseIn: knob), with: .color(Color(red: 0.95, green: 0.8, blue: 0.4)))
-            }
-            let cap = hub * 0.16
-            ctx.fill(Path(ellipseIn: CGRect(x: c.x - cap, y: c.y - cap, width: 2 * cap, height: 2 * cap)),
-                     with: .color(Color(red: 0.98, green: 0.86, blue: 0.5)))
+        let showLabels = size > 120
+        let fontSize = size * 0.035
+        return Canvas { ctx, canvasSize in
+            RouletteWheel.draw(in: &ctx, size: canvasSize, labels: showLabels, fontSize: fontSize)
         }
         .frame(width: size, height: size)
+    }
+
+    private static let gold = Color(red: 0.95, green: 0.8, blue: 0.4)
+
+    private static func circle(_ c: CGPoint, _ radius: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2))
+    }
+
+    private static func point(_ c: CGPoint, _ radius: CGFloat, _ angle: CGFloat) -> CGPoint {
+        CGPoint(x: c.x + CGFloat(cos(Double(angle))) * radius, y: c.y + CGFloat(sin(Double(angle))) * radius)
+    }
+
+    static func draw(in ctx: inout GraphicsContext, size: CGSize, labels: Bool, fontSize: CGFloat) {
+        let c = CGPoint(x: size.width / 2, y: size.height / 2)
+        let r: CGFloat = min(size.width, size.height) / 2
+        let seg: CGFloat = 2 * .pi / 37
+
+        // Wooden rim
+        let rimTop = CGPoint(x: c.x, y: c.y - r)
+        let rimBottom = CGPoint(x: c.x, y: c.y + r)
+        let rimGradient = Gradient(colors: [Color(red: 0.5, green: 0.28, blue: 0.12), Color(red: 0.25, green: 0.12, blue: 0.04)])
+        ctx.fill(circle(c, r), with: .linearGradient(rimGradient, startPoint: rimTop, endPoint: rimBottom))
+
+        // Ball track
+        ctx.fill(circle(c, r * 0.9), with: .color(Color(red: 0.16, green: 0.1, blue: 0.06)))
+
+        // Pockets
+        let outer: CGFloat = r * 0.8
+        let inner: CGFloat = r * 0.52
+        let separator = Color(red: 0.85, green: 0.7, blue: 0.35).opacity(0.8)
+        for (k, n) in Roulette.order.enumerated() {
+            let mid: CGFloat = -.pi / 2 + CGFloat(k) * seg
+            let a0: CGFloat = mid - seg / 2
+            let a1: CGFloat = mid + seg / 2
+            var wedge = Path()
+            wedge.addArc(center: c, radius: outer, startAngle: .radians(Double(a0)), endAngle: .radians(Double(a1)), clockwise: false)
+            wedge.addArc(center: c, radius: inner, startAngle: .radians(Double(a1)), endAngle: .radians(Double(a0)), clockwise: true)
+            wedge.closeSubpath()
+            ctx.fill(wedge, with: .color(Roulette.color(n)))
+            ctx.stroke(wedge, with: .color(separator), lineWidth: 0.8)
+
+            if labels {
+                var label = ctx
+                let spot = point(c, r * 0.72, mid)
+                label.translateBy(x: spot.x, y: spot.y)
+                label.rotate(by: .radians(Double(mid) + .pi / 2))
+                let text = Text("\(n)").font(.system(size: fontSize, weight: .bold)).foregroundColor(.white)
+                label.draw(text, at: .zero)
+            }
+        }
+
+        // Hub
+        let hub: CGFloat = inner * 0.98
+        let hubGradient = Gradient(colors: [Color(red: 0.55, green: 0.32, blue: 0.15), Color(red: 0.28, green: 0.14, blue: 0.05)])
+        ctx.fill(circle(c, hub), with: .radialGradient(hubGradient, center: c, startRadius: 0, endRadius: hub))
+
+        // Turret with four spokes
+        let spokeWidth: CGFloat = max(1.5, r * 0.024)
+        let knobRadius: CGFloat = r * 0.024
+        for k in 0..<4 {
+            let a: CGFloat = CGFloat(k) * .pi / 2
+            let end = point(c, hub * 0.75, a)
+            var spoke = Path()
+            spoke.move(to: c)
+            spoke.addLine(to: end)
+            ctx.stroke(spoke, with: .color(gold), style: StrokeStyle(lineWidth: spokeWidth, lineCap: .round))
+            ctx.fill(circle(end, knobRadius), with: .color(gold))
+        }
+        ctx.fill(circle(c, hub * 0.16), with: .color(Color(red: 0.98, green: 0.86, blue: 0.5)))
     }
 }
 
