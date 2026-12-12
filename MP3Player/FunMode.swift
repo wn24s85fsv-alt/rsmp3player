@@ -71,7 +71,8 @@ struct FunView: View {
                         RouletteWheel(size: 68)
                     }
                     GameTile { open(.russian) } content: {
-                        Revolver(width: 76)
+                        // Apple's 🔫 points left; mirrored so it points right
+                        Text("🔫").font(.system(size: 50)).scaleEffect(x: -1, y: 1)
                     }
                     GameTile { open(.slots) } content: {
                         Text("🎰").font(.system(size: 50))

@@ -12,7 +12,7 @@ targets:
       path: MP3Player/Info.plist
       properties:
         CFBundleDisplayName: RSMP3
-        CFBundleShortVersionString: "4.8"
+        CFBundleShortVersionString: "4.9"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UpdateBaseURL: "$(UPDATE_BASE_URL)"

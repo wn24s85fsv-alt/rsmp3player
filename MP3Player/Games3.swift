@@ -94,7 +94,11 @@ struct RussianRouletteGame: View {
                         .opacity(clickText ? 1 : 0)
                         .offset(y: -gunWidth * 0.45)
 
-                    Revolver(width: gunWidth)
+                    Text("🔫")
+                        .font(.system(size: gunWidth * 0.62))
+                        .scaleEffect(x: -1, y: 1)          // point right
+                        .frame(width: gunWidth, height: gunWidth * 0.62)
+                        .contentShape(Rectangle())
                         .rotationEffect(.degrees(-12 * kick), anchor: .bottomLeading)
                         .offset(x: -36 * kick)
                         .opacity(gunOpacity)
@@ -104,7 +108,7 @@ struct RussianRouletteGame: View {
                         .font(.system(size: 70))
                         .scaleEffect(skull ? 1 : 0.2)
                         .opacity(skull ? 1 : 0)
-                        .offset(x: gunWidth * 0.62, y: -gunWidth * 0.62 * 0.29)
+                        .offset(x: gunWidth * 0.66, y: -gunWidth * 0.62 * 0.22)
                 }
                 .frame(width: gunWidth, height: gunWidth * 0.62)
                 .offset(x: -30)
@@ -295,6 +299,8 @@ struct SlotsGame: View {
     @State private var flames: [Flame] = []
     @State private var flamesOn = false
     @State private var flicker = false
+    @State private var forceJackpot = false
+    @State private var secretTaps: [Date] = []
 
     private let cols = 4, rows = 5
 
@@ -315,6 +321,13 @@ struct SlotsGame: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             Color.white.opacity(flash).ignoresSafeArea().allowsHitTesting(false)
+
+            // Secret: 5 quick taps in the top-right corner rig the next spin
+            Color.clear
+                .frame(width: 90, height: 90)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: secretTap)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
 
             BackArrow(action: onBack)
                 .padding(.leading, 16)
@@ -358,7 +371,8 @@ struct SlotsGame: View {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
         // Decide the outcome up front
-        let jackpot = Double.random(in: 0..<1, using: &secureRandom) < 1.0 / 220
+        let jackpot = forceJackpot || Double.random(in: 0..<1, using: &secureRandom) < 1.0 / 220
+        forceJackpot = false
         var outcome: [String]
         if jackpot {
             outcome = [jackpotSymbol, jackpotSymbol, jackpotSymbol]
@@ -386,6 +400,16 @@ struct SlotsGame: View {
                 await explode()
             }
             busy = false
+        }
+    }
+
+    private func secretTap() {
+        let now = Date()
+        secretTaps = secretTaps.filter { now.timeIntervalSince($0) < 2.5 } + [now]
+        if secretTaps.count >= 5 {
+            secretTaps = []
+            forceJackpot = true
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
         }
     }
 
@@ -535,29 +559,43 @@ struct MagicMirrorGame: View {
     }
 }
 
-/// Soft white smoke swirling around.
+/// Thick white smoke swirling across the whole mirror.
 private struct SmokeView: View {
     private struct Puff {
-        let size, rx, ry, speed, phase: Double
+        let x, y, size, rx, ry, speed, phase: Double
     }
-    @State private var puffs: [Puff] = (0..<9).map { _ in
-        Puff(size: Double.random(in: 110...200), rx: Double.random(in: 30...80), ry: Double.random(in: 60...150),
-             speed: Double.random(in: 1.2...2.6) * (Bool.random() ? 1 : -1), phase: Double.random(in: 0...6.28))
-    }
+    // Puffs spread over a grid covering the mirror, each swirling around its spot
+    @State private var puffs: [Puff] = {
+        var result: [Puff] = []
+        for row in 0..<6 {
+            for col in 0..<3 {
+                result.append(Puff(x: (Double(col) - 1) * 85 + Double.random(in: -20...20),
+                                   y: (Double(row) - 2.5) * 78 + Double.random(in: -20...20),
+                                   size: Double.random(in: 150...230),
+                                   rx: Double.random(in: 25...60), ry: Double.random(in: 25...70),
+                                   speed: Double.random(in: 1.4...2.8) * (Bool.random() ? 1 : -1),
+                                   phase: Double.random(in: 0...6.28)))
+            }
+        }
+        return result
+    }()
 
     var body: some View {
         TimelineView(.animation) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             ZStack {
+                // base fog so no part of the glass stays clear
+                Rectangle().fill(Color.white.opacity(0.3))
                 ForEach(0..<puffs.count, id: \.self) { i in
                     let p = puffs[i]
                     Circle()
-                        .fill(Color.white.opacity(0.32))
+                        .fill(Color.white.opacity(0.4))
                         .frame(width: p.size, height: p.size)
-                        .offset(x: cos(t * p.speed + p.phase) * p.rx, y: sin(t * p.speed * 0.8 + p.phase) * p.ry)
+                        .offset(x: p.x + cos(t * p.speed + p.phase) * p.rx,
+                                y: p.y + sin(t * p.speed * 0.8 + p.phase) * p.ry)
                 }
             }
-            .blur(radius: 26)
+            .blur(radius: 22)
         }
     }
 }
