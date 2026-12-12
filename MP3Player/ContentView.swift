@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var showWelcome = true
     @State private var showStats = false
+    @State private var showWrapped = false
     @State private var path: [Playlist] = []
     @State private var lastHold = Date.distantPast
     @State private var showFun = false
@@ -17,7 +18,7 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             NavigationStack(path: $path) {
-                HomeView(onHold: openStats, onTripleTap: startFun) { playlist in
+                HomeView(onHold: openStats, onTripleTap: startFun, onWrapped: { showWrapped = true }) { playlist in
                     // a 3-second hold that started on a cover shouldn't also open it
                     guard Date().timeIntervalSince(lastHold) > 1 else { return }
                     path.append(playlist)
@@ -58,6 +59,7 @@ struct ContentView: View {
         .sheet(isPresented: $showPlayer) { PlayerView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .fullScreenCover(isPresented: $showStats) { StatsView() }
+        .fullScreenCover(isPresented: $showWrapped) { WrappedView { showWrapped = false } }
         .onShake { openSettings() }
         .task { await updater.check() }
         .onChange(of: scenePhase) { _, phase in
@@ -87,7 +89,7 @@ struct ContentView: View {
     /// Settings are only reachable by shaking the iPhone.
     private func openSettings() {
         // Settings are switched off inside the games screen (the 8-ball uses the shake)
-        guard !showWelcome, !showSettings, !showStats, !showFun, !funIntro else { return }
+        guard !showWelcome, !showSettings, !showStats, !showFun, !funIntro, !showWrapped else { return }
         if showPlayer {
             showPlayer = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showSettings = true }
@@ -103,6 +105,7 @@ struct HomeView: View {
     @EnvironmentObject private var player: Player
     let onHold: () -> Void
     let onTripleTap: () -> Void
+    let onWrapped: () -> Void
     let onOpen: (Playlist) -> Void
 
     private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
@@ -124,6 +127,11 @@ struct HomeView: View {
             .refreshable { player.reload() }
         }
         .contentShape(Rectangle())
+        .overlay(alignment: .topTrailing) {
+            // RSMP3 Wrapped
+            WrappedHeart(action: onWrapped)
+                .padding(.trailing, 10)
+        }
         .simultaneousGesture(LongPressGesture(minimumDuration: 3).onEnded { _ in onHold() })
         .simultaneousGesture(TapGesture(count: 3).onEnded { onTripleTap() })
         .background(ThemeBackground())
@@ -199,6 +207,20 @@ struct PlaylistView: View {
                             .padding(.vertical, 12)
                     }
                     .themedSurface(cornerRadius: 14)
+
+                    // Favourites of this playlist only
+                    Button {
+                        player.playFavourites(live)
+                        onPlay()
+                    } label: {
+                        Image(systemName: "heart.fill")
+                            .foregroundStyle(.red)
+                            .frame(width: 50)
+                            .padding(.vertical, 12)
+                    }
+                    .themedSurface(cornerRadius: 14)
+                    .disabled(player.favouriteTracks(in: live).isEmpty)
+                    .opacity(player.favouriteTracks(in: live).isEmpty ? 0.4 : 1)
                 }
                 .font(.body.weight(.semibold))
                 .buttonStyle(.plain)
@@ -225,6 +247,11 @@ struct PlaylistView: View {
                                     .lineLimit(1)
                                     .fontWeight(track == player.current ? .semibold : .regular)
                                 Spacer()
+                                if player.isFavourite(track) {
+                                    Image(systemName: "heart.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(.red)
+                                }
                                 if track == player.current {
                                     Image(systemName: player.isPlaying ? "speaker.wave.2.fill" : "speaker.fill")
                                         .font(.footnote)
@@ -234,6 +261,14 @@ struct PlaylistView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button {
+                                player.toggleFavourite(track)
+                            } label: {
+                                Label(player.isFavourite(track) ? "Remove from favourites" : "Add to favourites",
+                                      systemImage: player.isFavourite(track) ? "heart.slash" : "heart")
+                            }
+                        }
                         Divider().opacity(0.4)
                     }
                 }

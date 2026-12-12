@@ -88,6 +88,11 @@ final class Player: NSObject, ObservableObject {
 
     // Resume
     private var lastResumeSave = Date.distantPast
+
+    // Favourites (stored as "Playlist/Song.mp3")
+    @Published private(set) var favourites: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "favourites") ?? [])
+    /// Playing only the favourites of the current playlist
+    @Published private(set) var favouritesOnly = false
     private var files: [AVAudioFile?] = [nil, nil]
     private var deckFormats: [AVAudioFormat?] = [nil, nil]
     private var seekFrames: [AVAudioFramePosition] = [0, 0]
@@ -225,10 +230,39 @@ final class Player: NSObject, ObservableObject {
 
     // MARK: - Playback
 
-    private var queue: [Track] { currentPlaylist?.tracks ?? [] }
+    private var queue: [Track] {
+        guard let playlist = currentPlaylist else { return [] }
+        return favouritesOnly ? favouriteTracks(in: playlist) : playlist.tracks
+    }
+
+    // MARK: - Favourites
+
+    func isFavourite(_ track: Track) -> Bool { favourites.contains(statsKey(track)) }
+
+    func toggleFavourite(_ track: Track) {
+        let key = statsKey(track)
+        if favourites.contains(key) { favourites.remove(key) } else { favourites.insert(key) }
+        UserDefaults.standard.set(Array(favourites), forKey: "favourites")
+    }
+
+    func favouriteTracks(in playlist: Playlist) -> [Track] {
+        playlist.tracks.filter { favourites.contains(statsKey($0)) }
+    }
+
+    /// Plays only the hearted songs of one playlist.
+    func playFavourites(_ playlist: Playlist) {
+        let favs = favouriteTracks(in: playlist)
+        guard let first = favs.first else { return }
+        currentPlaylist = playlist
+        favouritesOnly = true
+        play(shuffle ? (favs.randomElement() ?? first) : first)
+    }
 
     func play(_ track: Track, in playlist: Playlist? = nil) {
-        if let playlist { currentPlaylist = playlist }
+        if let playlist {
+            currentPlaylist = playlist
+            favouritesOnly = false
+        }
         do {
             try AVAudioSession.sharedInstance().setActive(true)
             cancelFade()
@@ -485,6 +519,7 @@ final class Player: NSObject, ObservableObject {
             "playlist": playlist.name,
             "position": currentTime,
             "shuffle": shuffle,
+            "favouritesOnly": favouritesOnly,
             "repeat": repeatMode.rawValue
         ]
         UserDefaults.standard.set(state, forKey: "resume")
@@ -500,6 +535,7 @@ final class Player: NSObject, ObservableObject {
         do {
             currentPlaylist = playlist
             shuffle = state["shuffle"] as? Bool ?? false
+            favouritesOnly = state["favouritesOnly"] as? Bool ?? false
             repeatMode = RepeatMode(rawValue: state["repeat"] as? String ?? "") ?? .all
             try load(track, into: active)
             begin(track)

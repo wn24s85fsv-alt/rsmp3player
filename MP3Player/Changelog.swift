@@ -13,6 +13,16 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "5.1", date: "Dec 12, 2026",
+            new: ["Favourites: double-tap the cover or tap the heart in the player",
+                  "Heart button next to Play in every playlist: plays only that playlist's favourites",
+                  "Hold a song in a playlist to add or remove it from favourites",
+                  "RSMP3 Wrapped for every month: tap the glowing ❤️ on the home screen",
+                  "Game: Guess the song (5-second clips from 30 s in, replay as often as you want)",
+                  "Game: Flappy ♿ with döner spit pipes",
+                  "Game: Double or nothing",
+                  "Game: Tic-tac-toe for 2 players (♿ vs 🥙)"],
+            changed: ["Stats now also keep track of each month for Wrapped"]),
         ChangelogEntry(version: "5.0", date: "Dec 12, 2026",
             new: ["Slowed + reverb: speed 0.70×–1.25× and reverb amount, with Slowed, Slowed + reverb and Sped up presets",
                   "Volume leveling: every song is measured once and played at the same loudness (Quiet, Normal, Loud)",

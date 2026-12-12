@@ -7,6 +7,7 @@ struct PlayerView: View {
     @State private var showLyrics = false
     @State private var scrubbing = false
     @State private var scrubValue: TimeInterval = 0
+    @State private var heartPop = false
 
     private var shownTime: TimeInterval { scrubbing ? scrubValue : player.currentTime }
 
@@ -29,6 +30,17 @@ struct PlayerView: View {
                         .shadow(color: .black.opacity(0.5), radius: 30, y: 16)
                         .scaleEffect(player.isPlaying ? 1 : 0.9)
                         .animation(.spring(response: 0.4, dampingFraction: 0.7), value: player.isPlaying)
+                        .overlay {
+                            // big heart that pops when you double-tap
+                            Image(systemName: isFavourite ? "heart.fill" : "heart.slash.fill")
+                                .font(.system(size: 90))
+                                .foregroundStyle(isFavourite ? Color.red : Color.white)
+                                .shadow(color: .black.opacity(0.4), radius: 10)
+                                .scaleEffect(heartPop ? 1 : 0.3)
+                                .opacity(heartPop ? 1 : 0)
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2, perform: toggleFavourite)
                         .transition(.opacity)
                 }
             }
@@ -105,6 +117,15 @@ struct PlayerView: View {
                         .themedSurface(cornerRadius: 24)
                 }
                 Spacer()
+                Button(action: toggleFavourite) {
+                    Image(systemName: isFavourite ? "heart.fill" : "heart")
+                        .font(.title3)
+                        .foregroundStyle(isFavourite ? Color.red : Color.primary)
+                        .frame(width: 48, height: 48)
+                        .themedSurface(cornerRadius: 24)
+                        .scaleEffect(heartPop ? 1.15 : 1)
+                }
+                Spacer()
                 Button {
                     withAnimation(.easeInOut(duration: 0.25)) { showLyrics.toggle() }
                 } label: {
@@ -133,6 +154,22 @@ struct PlayerView: View {
         }
         .onChange(of: player.current) { _, track in
             if track == nil { dismiss() }
+        }
+    }
+
+    private var isFavourite: Bool {
+        guard let current = player.current else { return false }
+        return player.isFavourite(current)
+    }
+
+    private func toggleFavourite() {
+        guard let current = player.current else { return }
+        player.toggleFavourite(current)
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { heartPop = true }
+        Task {
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            withAnimation(.easeOut(duration: 0.3)) { heartPop = false }
         }
     }
 

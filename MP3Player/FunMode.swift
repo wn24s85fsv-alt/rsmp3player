@@ -4,7 +4,7 @@ import SwiftUI
 struct FunView: View {
     let onBack: () -> Void
 
-    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror }
+    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe }
     @State private var game: Game?
 
     private let columns = Array(repeating: GridItem(.fixed(100), spacing: 18), count: 3)
@@ -30,12 +30,27 @@ struct FunView: View {
                 SlotsGame { open(nil) }.transition(.opacity)
             case .mirror?:
                 MagicMirrorGame { open(nil) }.transition(.opacity)
+            case .guess?:
+                GuessSongGame { open(nil) }.transition(.opacity)
+            case .flappy?:
+                FlappyGame { open(nil) }.transition(.opacity)
+            case .double?:
+                DoubleOrNothingGame { open(nil) }.transition(.opacity)
+            case .ticTacToe?:
+                TicTacToeGame { open(nil) }.transition(.opacity)
             }
         }
     }
 
     private func open(_ newGame: Game?) {
         withAnimation(.easeInOut(duration: 0.3)) { game = newGame }
+    }
+
+    private func mini(_ mark: String) -> some View {
+        Text(mark)
+            .font(.system(size: 14))
+            .frame(width: 22, height: 22)
+            .background(Color.black.opacity(0.35))
     }
 
     private var hub: some View {
@@ -89,6 +104,34 @@ struct FunView: View {
                                                                  startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 4)
                             )
                             .frame(width: 40, height: 66)
+                    }
+                    GameTile { open(.guess) } content: {
+                        ZStack {
+                            Text("🎵").font(.system(size: 40)).offset(x: -8, y: 4)
+                            Text("?").font(.system(size: 34, weight: .black, design: .rounded)).offset(x: 20, y: -14)
+                        }
+                    }
+                    GameTile { open(.flappy) } content: {
+                        ZStack {
+                            Canvas { ctx, size in
+                                DonerSpit.draw(in: &ctx, rect: CGRect(x: size.width - 30, y: -10, width: 26, height: 34), plateAtBottom: true)
+                                DonerSpit.draw(in: &ctx, rect: CGRect(x: size.width - 30, y: size.height - 28, width: 26, height: 38), plateAtBottom: false)
+                            }
+                            Text("♿").font(.system(size: 34)).offset(x: -14)
+                        }
+                        .frame(width: 84, height: 84)
+                        .clipped()
+                    }
+                    GameTile { open(.double) } content: {
+                        Text("2x/🖕").font(.system(size: 22, weight: .black, design: .rounded))
+                    }
+                    GameTile { open(.ticTacToe) } content: {
+                        VStack(spacing: 1) {
+                            HStack(spacing: 1) { mini("♿"); mini(""); mini("🥙") }
+                            HStack(spacing: 1) { mini(""); mini("♿"); mini("") }
+                            HStack(spacing: 1) { mini("🥙"); mini(""); mini("♿") }
+                        }
+                        .background(Color.primary.opacity(0.35))
                     }
                 }
                 .frame(maxWidth: .infinity)

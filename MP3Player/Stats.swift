@@ -17,7 +17,16 @@ final class StatsStore: ObservableObject {
         var lastPlayed: Date?
     }
 
+    struct MonthSong: Codable {
+        var plays = 0
+        var seconds: Double = 0
+        var skips = 0
+    }
+
     struct Stored: Codable {
+        // per month ("2026-12") → per song; optional so older saved stats still load
+        var monthly: [String: [String: MonthSong]]?
+        var monthlyHourly: [String: [Double]]?
         var songs: [String: Song] = [:]
         var listening: Double = 0      // seconds of music played
         var foreground: Double = 0     // seconds the app was open on screen
@@ -61,6 +70,31 @@ final class StatsStore: ObservableObject {
             .store(in: &bag)
     }
 
+    static func monthKey(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month], from: date)
+        return String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)
+    }
+
+    private func bumpMonth(_ key: String, plays: Int = 0, seconds: Double = 0, skips: Int = 0, now: Date = Date()) {
+        let month = Self.monthKey(now)
+        var months = data.monthly ?? [:]
+        var songs = months[month] ?? [:]
+        var song = songs[key] ?? MonthSong()
+        song.plays += plays
+        song.seconds += seconds
+        song.skips += skips
+        songs[key] = song
+        months[month] = songs
+        data.monthly = months
+        if seconds > 0 {
+            var hourly = data.monthlyHourly ?? [:]
+            var hours = hourly[month] ?? Array(repeating: 0, count: 24)
+            hours[Calendar.current.component(.hour, from: now)] += seconds
+            hourly[month] = hours
+            data.monthlyHourly = hourly
+        }
+    }
+
     static func dayKey(_ date: Date) -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
@@ -94,6 +128,7 @@ final class StatsStore: ObservableObject {
     func markSkipIfNeeded() {
         guard let key = sessionKey, !sessionCounted, sessionListened >= 1 else { return }
         data.songs[key]?.skips += 1
+        bumpMonth(key, skips: 1)
         sessionCounted = true
     }
 
@@ -107,11 +142,14 @@ final class StatsStore: ObservableObject {
         data.songs[key]?.seconds += dt
         data.daily[Self.dayKey(now), default: 0] += dt
         data.hourly[Calendar.current.component(.hour, from: now)] += dt
+        var newPlay = 0
         if !sessionCounted && sessionListened >= sessionThreshold {
             data.songs[key]?.plays += 1
             data.songs[key]?.lastPlayed = now
             sessionCounted = true
+            newPlay = 1
         }
+        bumpMonth(key, plays: newPlay, seconds: dt, now: now)
         if now.timeIntervalSince(lastSave) > 15 { save() }
     }
 
