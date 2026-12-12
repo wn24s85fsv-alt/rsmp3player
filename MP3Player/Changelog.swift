@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "5.3", date: "Dec 12, 2026",
+            new: ["Guess the song: choose to play from all songs or only the playlists you pick"],
+            fixed: ["Guess the song: the next song's title flashed on screen when moving on"]),
         ChangelogEntry(version: "5.2", date: "Dec 12, 2026",
             new: ["RSMP3 Live Activity in the Dynamic Island: cover, title, progress, previous / play / next",
                   "Lock screen and StandBy version of the Live Activity, glowing in the cover's colour",

@@ -15,6 +15,10 @@ struct GuessSongGame: View {
     @State private var track: Track?
     @State private var answers: [String] = []
     @State private var displayTitle = ""
+    /// Only set when the answer is shown, so the next song's title can never flash on screen
+    @State private var revealedTitle = ""
+    @State private var showPicker = false
+    @AppStorage("guess.playlists") private var selectedRaw = ""
     @State private var start: TimeInterval = 30
     @State private var segment = 0
     @State private var guess = ""
@@ -33,6 +37,19 @@ struct GuessSongGame: View {
 
             VStack(spacing: 22) {
                 Spacer()
+                Button { showPicker = true } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "music.note.list")
+                        Text(sourceLabel).lineLimit(1)
+                        Image(systemName: "chevron.down").font(.caption.weight(.bold))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .themedSurface(cornerRadius: 18)
+                }
+                .buttonStyle(PlopButtonStyle())
+
                 Text("score \(score)")
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
                     .foregroundStyle(.secondary)
@@ -71,13 +88,13 @@ struct GuessSongGame: View {
                                 Text("correct!")
                                     .font(.system(size: 36, weight: .bold, design: .serif))
                                     .foregroundStyle(.green)
-                                Text(displayTitle).font(.headline).multilineTextAlignment(.center)
+                                Text(revealedTitle).font(.headline).multilineTextAlignment(.center)
                             }
                             .transition(.scale.combined(with: .opacity))
                         case .revealed:
                             VStack(spacing: 6) {
                                 Text("it was").font(.subheadline).foregroundStyle(.secondary)
-                                Text(displayTitle).font(.title3.weight(.bold)).multilineTextAlignment(.center)
+                                Text(revealedTitle).font(.title3.weight(.bold)).multilineTextAlignment(.center)
                             }
                             .transition(.scale.combined(with: .opacity))
                         }
@@ -131,6 +148,9 @@ struct GuessSongGame: View {
             player.pause()
             newRound()
         }
+        .sheet(isPresented: $showPicker, onDismiss: { newRound() }) {
+            GuessPlaylistPicker(selectedRaw: $selectedRaw)
+        }
         .onDisappear {
             stopTask?.cancel()
             clip?.stop()
@@ -140,8 +160,13 @@ struct GuessSongGame: View {
     private func newRound() {
         stopTask?.cancel()
         clip?.stop()
-        let all = player.playlists.flatMap(\.tracks)
+        // Hide the answer first, then load the next song
+        withAnimation(.easeInOut(duration: 0.25)) { phase = .listening }
+        let chosen = selectedPlaylists
+        let pool = player.playlists.filter { chosen.isEmpty || chosen.contains($0.name) }
+        let all = (pool.isEmpty ? player.playlists : pool).flatMap(\.tracks)
         guard let pick = all.randomElement(using: &secureRandom) else { noSongs = true; return }
+        noSongs = false
         guard let newClip = try? AVAudioPlayer(contentsOf: pick.url) else { return }
         newClip.prepareToPlay()
         clip = newClip
@@ -153,7 +178,6 @@ struct GuessSongGame: View {
         segment = 0
         guess = ""
         sad = false
-        withAnimation(.easeInOut(duration: 0.25)) { phase = .listening }
 
         Task {
             let meta = await TrackMetadata.load(url: pick.url)
@@ -191,6 +215,7 @@ struct GuessSongGame: View {
         if answers.contains(where: { GuessSongGame.similar(attempt, $0) }) {
             score += 1
             typing = false
+            revealedTitle = displayTitle
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { phase = .correct }
         } else {
@@ -209,8 +234,20 @@ struct GuessSongGame: View {
 
     private func reveal() {
         typing = false
+        revealedTitle = displayTitle
         score = 0
         withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { phase = .revealed }
+    }
+
+    private var selectedPlaylists: Set<String> {
+        Set(selectedRaw.split(separator: "\n").map(String.init))
+    }
+
+    private var sourceLabel: String {
+        let names = player.playlists.map(\.name).filter { selectedPlaylists.contains($0) }
+        if names.isEmpty { return "All songs" }
+        if names.count == 1 { return names[0] }
+        return "\(names.count) playlists"
     }
 
     // MARK: Answer matching
@@ -744,5 +781,76 @@ struct TicTacToeGame: View {
             draw = false
             turn = starter
         }
+    }
+}
+
+
+/// Choose which playlists Guess the song picks from.
+private struct GuessPlaylistPicker: View {
+    @Binding var selectedRaw: String
+    @EnvironmentObject private var player: Player
+    @Environment(\.dismiss) private var dismiss
+
+    private var selected: Set<String> { Set(selectedRaw.split(separator: "\n").map(String.init)) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Play songs from").font(.title3.weight(.bold))
+                Spacer()
+                Button("Done") { dismiss() }.font(.body.weight(.semibold))
+            }
+
+            ScrollView {
+                VStack(spacing: 8) {
+                    row(title: "All songs", cover: nil, icon: "music.note.list", checked: selected.isEmpty) {
+                        selectedRaw = ""
+                    }
+                    ForEach(player.playlists) { playlist in
+                        row(title: playlist.name, cover: playlist.cover, icon: nil,
+                            checked: selected.contains(playlist.name),
+                            detail: "\(playlist.tracks.count) songs") {
+                            var set = selected
+                            if set.contains(playlist.name) { set.remove(playlist.name) } else { set.insert(playlist.name) }
+                            selectedRaw = set.sorted().joined(separator: "\n")
+                        }
+                    }
+                }
+            }
+        }
+        .padding(22)
+        .background(ThemeBackground())
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func row(title: String, cover: UIImage?, icon: String?, checked: Bool,
+                     detail: String? = nil, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { action() }
+        } label: {
+            HStack(spacing: 12) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                } else {
+                    ArtworkView(image: cover, cornerRadius: 10).frame(width: 44, height: 44)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body.weight(.semibold)).lineLimit(1)
+                    if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(checked ? Color.green : Color.secondary)
+            }
+            .padding(10)
+            .themedSurface(cornerRadius: 16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
