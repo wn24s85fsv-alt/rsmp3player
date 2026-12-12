@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "5.4", date: "Dec 12, 2026",
+            new: [],
+            removed: ["Settings › Dynamic Island (the custom Live Activity needs a second signing profile that isn't available)"]),
         ChangelogEntry(version: "5.3", date: "Dec 12, 2026",
             new: ["Guess the song: choose to play from all songs or only the playlists you pick"],
             fixed: ["Guess the song: the next song's title flashed on screen when moving on"]),

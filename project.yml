@@ -7,7 +7,7 @@ settings:
   base:
     # the build fills these in from your provisioning profile
     APP_BUNDLE_ID: com.example.mp3player
-    MARKETING_VERSION: "5.3"
+    MARKETING_VERSION: "5.4"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
