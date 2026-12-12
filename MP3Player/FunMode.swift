@@ -4,7 +4,7 @@ import SwiftUI
 struct FunView: View {
     let onBack: () -> Void
 
-    enum Game { case number, blackjack, coin }
+    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror }
     @State private var game: Game?
 
     private let columns = Array(repeating: GridItem(.fixed(100), spacing: 18), count: 3)
@@ -20,6 +20,16 @@ struct FunView: View {
                 BlackjackGame { open(nil) }.transition(.opacity)
             case .coin?:
                 CoinFlipGame { open(nil) }.transition(.opacity)
+            case .eightBall?:
+                EightBallGame { open(nil) }.transition(.opacity)
+            case .roulette?:
+                RouletteGame { open(nil) }.transition(.opacity)
+            case .russian?:
+                RussianRouletteGame { open(nil) }.transition(.opacity)
+            case .slots?:
+                SlotsGame { open(nil) }.transition(.opacity)
+            case .mirror?:
+                MagicMirrorGame { open(nil) }.transition(.opacity)
             }
         }
     }
@@ -45,6 +55,39 @@ struct FunView: View {
                     }
                     GameTile { open(.coin) } content: {
                         CoinFace(heads: false, size: 62)
+                    }
+                    GameTile { open(.eightBall) } content: {
+                        ZStack {
+                            Circle().fill(Color.white.opacity(0.18))
+                                .overlay(Circle().strokeBorder(Color.white.opacity(0.4), lineWidth: 1))
+                            Circle().fill(RadialGradient(colors: [.white.opacity(0.5), .clear],
+                                                         center: UnitPoint(x: 0.3, y: 0.25), startRadius: 0, endRadius: 30))
+                            Circle().fill(Color.white).frame(width: 26, height: 26)
+                                .overlay(Text("8").font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(.black))
+                        }
+                        .frame(width: 62, height: 62)
+                    }
+                    GameTile { open(.roulette) } content: {
+                        RouletteWheel(size: 68)
+                    }
+                    GameTile { open(.russian) } content: {
+                        Revolver(width: 76)
+                    }
+                    GameTile { open(.slots) } content: {
+                        Text("🎰").font(.system(size: 50))
+                    }
+                    GameTile { open(.mirror) } content: {
+                        UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 5,
+                                               bottomTrailingRadius: 5, topTrailingRadius: 20, style: .continuous)
+                            .fill(LinearGradient(colors: [Color(red: 0.2, green: 0.25, blue: 0.33), Color(red: 0.06, green: 0.07, blue: 0.12)],
+                                                 startPoint: .top, endPoint: .bottom))
+                            .overlay(
+                                UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 5,
+                                                       bottomTrailingRadius: 5, topTrailingRadius: 20, style: .continuous)
+                                    .strokeBorder(LinearGradient(colors: [Color(red: 1, green: 0.88, blue: 0.5), Color(red: 0.62, green: 0.42, blue: 0.1)],
+                                                                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 4)
+                            )
+                            .frame(width: 40, height: 66)
                     }
                 }
                 .frame(maxWidth: .infinity)

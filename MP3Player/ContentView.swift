@@ -85,7 +85,8 @@ struct ContentView: View {
 
     /// Settings are only reachable by shaking the iPhone.
     private func openSettings() {
-        guard !showWelcome, !showSettings, !showStats else { return }
+        // Settings are switched off inside the games screen (the 8-ball uses the shake)
+        guard !showWelcome, !showSettings, !showStats, !showFun, !funIntro else { return }
         if showPlayer {
             showPlayer = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showSettings = true }

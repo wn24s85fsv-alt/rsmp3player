@@ -2,9 +2,9 @@ import SwiftUI
 import UIKit
 
 /// All game randomness comes from the system's secure random generator.
-private var secureRandom = SystemRandomNumberGenerator()
+var secureRandom = SystemRandomNumberGenerator()
 
-private func delay(_ seconds: Double) async {
+func delay(_ seconds: Double) async {
     try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
 }
 
@@ -16,6 +16,7 @@ struct RandomNumberGame: View {
     @State private var showNumber = false
     @State private var pressed = false
     @State private var rollTask: Task<Void, Never>?
+    @State private var upper = 1000
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -34,7 +35,29 @@ struct RandomNumberGame: View {
                     .scaleEffect(pressed ? 0.8 : 1)
                     .onTapGesture(perform: roll)
                 Spacer()
-                Spacer()
+
+                // Range
+                HStack(spacing: 12) {
+                    ForEach([10, 100, 1000], id: \.self) { value in
+                        Button {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { upper = value }
+                        } label: {
+                            Text("1-\(value)")
+                                .font(.system(size: 18, weight: .bold, design: .rounded))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 64)
+                                .themedSurface(cornerRadius: 18)
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                        .strokeBorder(Color.primary.opacity(upper == value ? 0.9 : 0), lineWidth: 2)
+                                }
+                                .scaleEffect(upper == value ? 1.04 : 1)
+                        }
+                        .buttonStyle(PlopButtonStyle())
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
             }
             .frame(maxWidth: .infinity)
 
@@ -50,13 +73,14 @@ struct RandomNumberGame: View {
         withAnimation(.spring(response: 0.15, dampingFraction: 0.6)) { pressed = true }
         withAnimation(.easeOut(duration: 0.15)) { showNumber = false }
 
+        let range = 1...upper
         rollTask?.cancel()
         rollTask = Task {
             await delay(0.13)
             withAnimation(.spring(response: 0.35, dampingFraction: 0.45)) { pressed = false }
             await delay(0.87)            // number appears 1 s after the tap
             guard !Task.isCancelled else { return }
-            number = Int.random(in: 0...1000, using: &secureRandom)
+            number = Int.random(in: range, using: &secureRandom)
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
             withAnimation(.spring(response: 0.4, dampingFraction: 0.55)) { showNumber = true }
         }
