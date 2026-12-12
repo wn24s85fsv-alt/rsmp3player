@@ -96,6 +96,7 @@ struct SettingsView: View {
                     LevelingSection()
                     SleepTimerSection()
                     ResumeSection()
+                    LiveActivitySection()
 
                     // MP4 (hidden video player)
                     VStack(spacing: 0) {
@@ -636,5 +637,27 @@ private struct ResumeContent: View {
             Text("When you open the app, your last song is ready exactly where you stopped.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+
+// MARK: - Live Activity
+
+private struct LiveActivitySection: View {
+    @EnvironmentObject private var player: Player
+    @State private var on = true
+
+    var body: some View {
+        DropdownCard(icon: "capsule.portrait", title: "Dynamic Island", value: on ? "On" : "Off") {
+            Toggle("Show now playing", isOn: $on)
+                .font(.subheadline.weight(.semibold))
+                .onChange(of: on) { _, value in
+                    player.liveActivity.enabled = value
+                    if value { player.refreshLiveActivity() }
+                }
+            Text("Your song with cover, progress and controls in the Dynamic Island, on the lock screen and in StandBy.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .onAppear { on = player.liveActivity.enabled }
     }
 }

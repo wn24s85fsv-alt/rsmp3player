@@ -89,6 +89,9 @@ final class Player: NSObject, ObservableObject {
     // Resume
     private var lastResumeSave = Date.distantPast
 
+    // Live Activity (Dynamic Island, lock screen, StandBy)
+    let liveActivity = LiveActivityManager()
+
     // Favourites (stored as "Playlist/Song.mp3")
     @Published private(set) var favourites: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "favourites") ?? [])
     /// Playing only the favourites of the current playlist
@@ -140,6 +143,19 @@ final class Player: NSObject, ObservableObject {
 
         setupRemoteControls()
         observeSession()
+        // Buttons in the Live Activity
+        NotificationCenter.default.publisher(for: .rsmp3Command)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] note in
+                guard let self, let command = note.object as? String else { return }
+                switch command {
+                case "toggle": self.togglePlayPause()
+                case "next": self.next()
+                case "previous": self.previous()
+                default: break
+                }
+            }
+            .store(in: &bag)
         reload()
         restoreResume()
 
@@ -276,6 +292,7 @@ final class Player: NSObject, ObservableObject {
             node.play()
             begin(track)
             isPlaying = true
+            updateNowPlaying()
             saveResume()
         } catch {
             print("Cannot play \(track.title): \(error)")
@@ -632,7 +649,11 @@ final class Player: NSObject, ObservableObject {
         currentTime = 0
         duration = 0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        liveActivity.end()
     }
+
+    /// Re-sends the current song to the Live Activity (e.g. when the app comes back to the front).
+    func refreshLiveActivity() { updateNowPlaying() }
 
     func seek(to time: TimeInterval) {
         guard current != nil else { return }
@@ -734,6 +755,11 @@ final class Player: NSObject, ObservableObject {
         if let name = currentPlaylist?.name { info[MPMediaItemPropertyAlbumTitle] = name }
         if let artwork { info[MPMediaItemPropertyArtwork] = Self.makeArtwork(artwork) }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+
+        let subtitle = [artist, currentPlaylist?.name].compactMap { $0 }.joined(separator: " · ")
+        liveActivity.update(title: title, subtitle: subtitle, playlist: currentPlaylist?.name ?? "",
+                            isPlaying: isPlaying, elapsed: currentTime, duration: duration,
+                            rate: playbackRate, artwork: artwork)
     }
 
     /// Built outside the main actor: iOS calls the handler on a background queue.

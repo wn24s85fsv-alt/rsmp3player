@@ -13,6 +13,10 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "5.2", date: "Dec 12, 2026",
+            new: ["RSMP3 Live Activity in the Dynamic Island: cover, title, progress, previous / play / next",
+                  "Lock screen and StandBy version of the Live Activity, glowing in the cover's colour",
+                  "Settings › Dynamic Island to turn it on or off"]),
         ChangelogEntry(version: "5.1", date: "Dec 12, 2026",
             new: ["Favourites: double-tap the cover or tap the heart in the player",
                   "Heart button next to Play in every playlist: plays only that playlist's favourites",
