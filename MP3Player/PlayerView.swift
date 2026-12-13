@@ -283,6 +283,7 @@ private struct ModeMenu: View {
     let selected: String
     let onSelect: (String) -> Void
     @State private var appeared = false
+    @EnvironmentObject private var themes: ThemeStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -313,8 +314,11 @@ private struct ModeMenu: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 9)
-                    .background(Color.white.opacity(option.id == selected ? 0.12 : 0),
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background {
+                        if option.id == selected {
+                            GlassShape(cornerRadius: 14, tint: themes.glassTint, strong: true)
+                        }
+                    }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -322,12 +326,51 @@ private struct ModeMenu: View {
         }
         .padding(8)
         .frame(width: 280)
+        .background { GlassShape(cornerRadius: 24, tint: themes.glassTint, strong: false) }
+        .padding(6)
         .scaleEffect(appeared ? 1 : 0.85)
         .opacity(appeared ? 1 : 0)
         .onAppear {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { appeared = true }
         }
         .presentationCompactAdaptation(.popover)
-        .presentationBackground(.ultraThinMaterial)
+        .presentationBackground(.clear)
+    }
+}
+
+/// Real Liquid Glass on iOS 26 (frosted glass on older iOS), always, whatever the theme.
+private struct GlassShape: View {
+    let cornerRadius: CGFloat
+    let tint: Color?
+    let strong: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            shape.fill(Color.white.opacity(0.001))
+                .glassEffect(glass, in: shape)
+        } else {
+            fallback(shape)
+        }
+        #else
+        fallback(shape)
+        #endif
+    }
+
+    #if compiler(>=6.2)
+    @available(iOS 26.0, *)
+    private var glass: Glass {
+        var g = Glass.regular
+        if let tint { g = g.tint(tint.opacity(strong ? 0.55 : 0.3)) }
+        else if strong { g = g.tint(Color.white.opacity(0.18)) }
+        return g.interactive()
+    }
+    #endif
+
+    private func fallback(_ shape: RoundedRectangle) -> some View {
+        shape.fill(.ultraThinMaterial)
+            .overlay(shape.fill((tint ?? .white).opacity(strong ? 0.25 : 0.08)))
+            .overlay(shape.stroke(Color.white.opacity(0.2), lineWidth: 0.5))
     }
 }

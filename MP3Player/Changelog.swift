@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "5.7", date: "Dec 14, 2026",
+            new: [],
+            changed: ["Shuffle and repeat menus are now Liquid Glass (tinted with your glass colour if you picked one)"]),
         ChangelogEntry(version: "5.6", date: "Dec 14, 2026",
             new: ["Shuffle and repeat in the player open a small menu: Off / Shuffle / Smart shuffle and Off / Repeat all / Repeat one"],
             changed: ["Smart shuffle shows a small sparkle on the shuffle button"]),
