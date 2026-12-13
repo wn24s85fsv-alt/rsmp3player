@@ -28,7 +28,13 @@ struct PlayerView: View {
                     LyricsView(lyrics: lyrics)
                         .transition(.opacity)
                 } else {
-                    ArtworkView(image: player.artwork, cornerRadius: 24)
+                    Group {
+                        if player.settings.vinyl {
+                            VinylView(image: player.artwork, playing: player.isPlaying)
+                        } else {
+                            ArtworkView(image: player.artwork, cornerRadius: 24)
+                        }
+                    }
                         .shadow(color: .black.opacity(0.5), radius: 30, y: 16)
                         .scaleEffect(player.isPlaying ? 1 : 0.9)
                         .animation(.spring(response: 0.4, dampingFraction: 0.7), value: player.isPlaying)
@@ -372,5 +378,63 @@ private struct GlassShape: View {
         shape.fill(.ultraThinMaterial)
             .overlay(shape.fill((tint ?? .white).opacity(strong ? 0.25 : 0.08)))
             .overlay(shape.stroke(Color.white.opacity(0.2), lineWidth: 0.5))
+    }
+}
+
+
+/// Vinyl mode: the cover becomes the label of a record that spins at 33⅓ rpm while playing.
+struct VinylView: View {
+    let image: UIImage?
+    let playing: Bool
+    @State private var spunBefore: Double = 0
+    @State private var spinStart: Date?
+
+    private let degreesPerSecond = 200.0   // 33⅓ rpm
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: !playing)) { timeline in
+            let angle = spunBefore + (spinStart.map { timeline.date.timeIntervalSince($0) * degreesPerSecond } ?? 0)
+            record
+                .rotationEffect(.degrees(angle))
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .onAppear { if playing { spinStart = Date() } }
+        .onChange(of: playing) { _, isPlaying in
+            if isPlaying {
+                spinStart = Date()
+            } else if let start = spinStart {
+                spunBefore += Date().timeIntervalSince(start) * degreesPerSecond
+                spinStart = nil
+            }
+        }
+    }
+
+    private var record: some View {
+        GeometryReader { geo in
+            let size = min(geo.size.width, geo.size.height)
+            ZStack {
+                // Disc
+                Circle().fill(Color(white: 0.06))
+                // Grooves
+                ForEach(0..<22, id: \.self) { i in
+                    Circle()
+                        .stroke(Color.white.opacity(i % 3 == 0 ? 0.07 : 0.035), lineWidth: 0.8)
+                        .padding(size * (0.04 + Double(i) * 0.0135))
+                }
+                // Light reflection
+                Circle()
+                    .fill(AngularGradient(colors: [.clear, .white.opacity(0.10), .clear, .clear, .white.opacity(0.07), .clear],
+                                          center: .center))
+                // Label = cover
+                ArtworkView(image: image, cornerRadius: size)
+                    .frame(width: size * 0.42, height: size * 0.42)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(Color.black.opacity(0.5), lineWidth: 2))
+                // Spindle hole
+                Circle().fill(Color(white: 0.85)).frame(width: size * 0.03, height: size * 0.03)
+            }
+            .frame(width: size, height: size)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }

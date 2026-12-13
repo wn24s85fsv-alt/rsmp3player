@@ -97,6 +97,11 @@ struct SettingsView: View {
                     SleepTimerSection()
                     ResumeSection()
                     PlaybackSection()
+                    EightDSection()
+                    BoostSection()
+                    WidthSection()
+                    VinylSection()
+                    VocalsSection()
 
                     // MP4 (hidden video player)
                     VStack(spacing: 0) {
@@ -678,6 +683,239 @@ private struct PlaybackContent: View {
         VStack(alignment: .leading, spacing: 2) {
             Toggle(title, isOn: value).font(.subheadline.weight(.semibold))
             Text(detail).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+
+// MARK: - 8D audio
+
+private struct EightDSection: View {
+    @EnvironmentObject private var player: Player
+    var body: some View { EightDContent(settings: player.settings) }
+}
+
+private struct EightDContent: View {
+    @ObservedObject var settings: PlaybackSettings
+    var body: some View {
+        DropdownCard(icon: "headphones", title: "8D audio", value: settings.eightD ? "On" : "Off") {
+            Toggle("On", isOn: $settings.eightD).font(.subheadline.weight(.semibold))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("One circle every").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text("\(Int(settings.eightDPeriod)) s").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                Slider(value: $settings.eightDPeriod, in: 3...20, step: 1)
+            }
+            .disabled(!settings.eightD)
+            .opacity(settings.eightD ? 1 : 0.4)
+            Text("The music slowly travels around your head. Best with headphones, and great with Slowed + reverb.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Volume boost
+
+private struct BoostSection: View {
+    @EnvironmentObject private var player: Player
+    var body: some View { BoostContent(settings: player.settings) }
+}
+
+private struct BoostContent: View {
+    @ObservedObject var settings: PlaybackSettings
+    var body: some View {
+        DropdownCard(icon: "speaker.wave.3", title: "Volume boost",
+                     value: settings.boostDB < 0.5 ? "Off" : "+\(Int(settings.boostDB.rounded())) dB") {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Boost").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text(settings.boostDB < 0.5 ? "Off" : "+\(Int(settings.boostDB.rounded())) dB")
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                Slider(value: $settings.boostDB, in: 0...6, step: 1)
+            }
+            Text("Louder than 100 % for quiet songs. A limiter keeps it from distorting, but very loud songs may sound a bit squashed.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Stereo width
+
+private struct WidthSection: View {
+    @EnvironmentObject private var player: Player
+    var body: some View { WidthContent(settings: player.settings) }
+}
+
+private struct WidthContent: View {
+    @ObservedObject var settings: PlaybackSettings
+
+    private var label: String {
+        if settings.stereoWidth < 0.05 { return "Mono" }
+        if abs(settings.stereoWidth - 1) < 0.05 { return "Normal" }
+        return settings.stereoWidth > 1 ? "Wide" : "Narrow"
+    }
+
+    var body: some View {
+        DropdownCard(icon: "arrow.left.and.right", title: "Stereo width", value: label) {
+            HStack(spacing: 8) {
+                Chip(title: "Mono", selected: settings.stereoWidth < 0.05) { settings.stereoWidth = 0 }
+                Chip(title: "Normal", selected: abs(settings.stereoWidth - 1) < 0.05) { settings.stereoWidth = 1 }
+                Chip(title: "Wide", selected: settings.stereoWidth > 1.55) { settings.stereoWidth = 1.7 }
+            }
+            Slider(value: $settings.stereoWidth, in: 0...2, step: 0.05)
+            HStack {
+                Text("Mono"); Spacer(); Text("Normal"); Spacer(); Text("Wide")
+            }
+            .font(.caption2).foregroundStyle(.secondary)
+            Text("Wide makes songs sound bigger on AirPods. Mono is handy with one earbud.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Vinyl mode
+
+private struct VinylSection: View {
+    @EnvironmentObject private var player: Player
+    var body: some View { VinylContent(settings: player.settings) }
+}
+
+private struct VinylContent: View {
+    @ObservedObject var settings: PlaybackSettings
+    var body: some View {
+        DropdownCard(icon: "record.circle", title: "Vinyl mode", value: settings.vinyl ? "On" : "Off") {
+            Toggle("On", isOn: $settings.vinyl).font(.subheadline.weight(.semibold))
+            Text("In the player, the cover becomes a record that spins while the music plays and stops when you pause.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Vocals & instrumental
+
+private struct VocalsSection: View {
+    @EnvironmentObject private var player: Player
+    @EnvironmentObject private var separator: StemSeparator
+    @State private var confirmDelete = false
+
+    var body: some View {
+        DropdownCard(icon: "music.mic", title: "Vocals & instrumental", value: summary) {
+            modelRow
+
+            if separator.modelState == .ready {
+                Divider().opacity(0.4)
+                currentSongRow
+                if separator.savedCount > 0 {
+                    Divider().opacity(0.4)
+                    HStack {
+                        Text("\(separator.savedCount) \(separator.savedCount == 1 ? "song" : "songs") saved · \(ByteCountFormatter.string(fromByteCount: separator.storageBytes, countStyle: .file))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Delete all") { confirmDelete = true }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+
+            Text("Uses an AI model on your iPhone to split a song into the voice and the beat. Each song is processed once, then it's instant.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .confirmationDialog("Delete all separated songs?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                player.setStemMode(.original)
+                separator.deleteAllStems()
+            }
+        }
+    }
+
+    private var summary: String {
+        switch player.stemMode {
+        case .original: return separator.modelState == .ready ? "Ready" : "Off"
+        case .vocals: return "Vocals only"
+        case .instrumental: return "Instrumental"
+        }
+    }
+
+    @ViewBuilder
+    private var modelRow: some View {
+        switch separator.modelState {
+        case .missing:
+            Button { separator.downloadModel() } label: {
+                Label("Download AI model (about 80 MB)", systemImage: "arrow.down.circle")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        case .downloading(let progress):
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Downloading AI model… \(Int(progress * 100)) %").font(.subheadline.weight(.semibold))
+                ProgressView(value: progress)
+            }
+        case .ready:
+            HStack {
+                Label("AI model ready", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.green)
+                Spacer()
+                Button("Remove") {
+                    player.setStemMode(.original)
+                    separator.deleteModel()
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            }
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 6) {
+                Text(message).font(.caption).foregroundStyle(.red)
+                Button("Try again") { separator.downloadModel() }.font(.subheadline.weight(.semibold))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var currentSongRow: some View {
+        if let track = player.current {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(player.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                if player.stems(for: track) != nil {
+                    HStack(spacing: 8) {
+                        Chip(title: "Original", selected: player.stemMode == .original) { player.setStemMode(.original) }
+                        Chip(title: "Vocals only", selected: player.stemMode == .vocals) { player.setStemMode(.vocals) }
+                        Chip(title: "Instrumental", selected: player.stemMode == .instrumental) { player.setStemMode(.instrumental) }
+                    }
+                } else if separator.jobKey == player.statsKey(track) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Separating… \(Int(separator.jobProgress * 100)) %").font(.caption.weight(.semibold))
+                        ProgressView(value: separator.jobProgress)
+                        Text("You can close Settings, it keeps going.").font(.caption2).foregroundStyle(.secondary)
+                    }
+                } else if separator.jobKey != nil {
+                    Text("Another song is being separated, one moment.").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Button { player.separateCurrent() } label: {
+                        Label("Separate this song", systemImage: "wand.and.stars")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 11)
+                            .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+                if let error = separator.jobError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+            }
+        } else {
+            Text("Play a song, then come back here to split it.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 }

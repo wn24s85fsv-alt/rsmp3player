@@ -23,6 +23,11 @@ final class PlaybackSettings: ObservableObject {
     @Published var smoothPause: Bool { didSet { save("smoothPause", smoothPause) } }
     @Published var smartShuffle: Bool { didSet { save("smartShuffle", smartShuffle) } }
     @Published var headphoneAutoPlay: Bool { didSet { save("headphoneAutoPlay", headphoneAutoPlay) } }
+    @Published var eightD: Bool { didSet { save("eightD", eightD) } }
+    @Published var eightDPeriod: Double { didSet { save("eightDPeriod", eightDPeriod) } }   // seconds per circle
+    @Published var boostDB: Double { didSet { save("boostDB", boostDB) } }                  // 0 … 6 dB
+    @Published var stereoWidth: Double { didSet { save("stereoWidth", stereoWidth) } }      // 0 mono … 1 … 2 wide
+    @Published var vinyl: Bool { didSet { save("vinyl", vinyl) } }
 
     /// Called after any change so the player can apply it.
     var onChange: (() -> Void)?
@@ -42,6 +47,11 @@ final class PlaybackSettings: ObservableObject {
         smoothPause = d.object(forKey: "pb.smoothPause") as? Bool ?? true
         smartShuffle = d.object(forKey: "pb.smartShuffle") as? Bool ?? true
         headphoneAutoPlay = d.object(forKey: "pb.headphoneAutoPlay") as? Bool ?? true
+        eightD = d.object(forKey: "pb.eightD") as? Bool ?? false
+        eightDPeriod = d.object(forKey: "pb.eightDPeriod") as? Double ?? 8
+        boostDB = d.object(forKey: "pb.boostDB") as? Double ?? 0
+        stereoWidth = d.object(forKey: "pb.stereoWidth") as? Double ?? 1
+        vinyl = d.object(forKey: "pb.vinyl") as? Bool ?? false
     }
 
     private func save(_ key: String, _ value: Any) {

@@ -89,6 +89,17 @@ final class Player: NSObject, ObservableObject {
     // Resume
     private var lastResumeSave = Date.distantPast
 
+    // 8D / stereo width / volume boost
+    private var stereoFX: StereoFXUnit?
+    private var busFormat: AVAudioFormat?
+    private var eightDTimer: AnyCancellable?
+    private let eightDStart = Date()
+
+    // Vocals only / instrumental
+    enum StemMode: String { case original, vocals, instrumental }
+    let separator = StemSeparator()
+    @Published private(set) var stemMode: StemMode = .original
+
     /// Lets Siri / Shortcuts reach the player.
     static weak var shared: Player?
     /// Tells the equalizer which playlist is playing (for per-playlist EQ).
@@ -142,6 +153,7 @@ final class Player: NSObject, ObservableObject {
         decks.forEach { engine.attach($0) }
         let hw = engine.mainMixerNode.outputFormat(forBus: 0).sampleRate
         let busFormat = AVAudioFormat(standardFormatWithSampleRate: hw > 0 ? hw : 44_100, channels: 2)
+        self.busFormat = busFormat
         engine.connect(deckMixer, to: boostNode, format: busFormat)
         engine.connect(boostNode, to: varispeed, format: busFormat)
         engine.connect(varispeed, to: eqNode, format: busFormat)
@@ -156,6 +168,7 @@ final class Player: NSObject, ObservableObject {
         settings.onChange = { [weak self] in self?.applyEffects() }
         loudness.onMeasured = { [weak self] url in self?.loudnessMeasured(url) }
         applyEffects()
+        loadStereoFX()
 
         setupRemoteControls()
         observeSession()
@@ -320,8 +333,9 @@ final class Player: NSObject, ObservableObject {
     }
 
     /// Opens a song on a deck, re-wiring the deck if the file's format differs.
-    private func load(_ track: Track, into i: Int) throws {
-        let newFile = try AVAudioFile(forReading: track.url)
+    private func load(_ track: Track, into i: Int, url: URL? = nil) throws {
+        let source = url ?? track.url
+        let newFile = try AVAudioFile(forReading: source)
         let format = newFile.processingFormat
         if deckFormats[i]?.sampleRate != format.sampleRate || deckFormats[i]?.channelCount != format.channelCount {
             decks[i].stop()
@@ -330,9 +344,9 @@ final class Player: NSObject, ObservableObject {
             deckFormats[i] = format
         }
         files[i] = newFile
-        deckURL[i] = track.url
+        deckURL[i] = source
         // Leveling: use the measured loudness (or measure it now)
-        deckLevelTarget[i] = levelCorrection(for: track.url)
+        deckLevelTarget[i] = levelCorrection(for: source)
         deckLevel[i] = deckLevelTarget[i]
     }
 
@@ -343,6 +357,7 @@ final class Player: NSObject, ObservableObject {
         currentTime = 0
         stats.begin(key: statsKey(track), title: track.title,
                     playlist: currentPlaylist?.name ?? "", duration: duration)
+        stemMode = .original
         recent.append(statsKey(track))
         if recent.count > 8 { recent.removeFirst() }
         onPlaylistChange?(currentPlaylist?.name)
@@ -462,6 +477,20 @@ final class Player: NSObject, ObservableObject {
         reverb.wetDryMix = Float(settings.reverb * 60)
         reverb.bypass = !settings.slowed || settings.reverb < 0.01
         boostNode.globalGain = settings.leveling ? 9 : 0
+        if let fx = stereoFX {
+            fx.params[0] = Float(settings.stereoWidth)
+            fx.params[1] = Float(pow(10, settings.boostDB / 20))
+            fx.params[3] = settings.eightD ? 0.9 : 0
+        }
+        if settings.eightD {
+            if eightDTimer == nil {
+                eightDTimer = Timer.publish(every: 1.0 / 30, on: .main, in: .common)
+                    .autoconnect()
+                    .sink { [weak self] now in self?.stepEightD(now) }
+            }
+        } else {
+            eightDTimer = nil
+        }
         for i in 0..<2 {
             if let url = deckURL[i] {
                 deckLevelTarget[i] = levelCorrection(for: url)
@@ -525,6 +554,77 @@ final class Player: NSObject, ObservableObject {
     func prescan(_ playlist: Playlist) {
         guard settings.leveling else { return }
         loudness.request(playlist.tracks.map(\.url))
+    }
+
+    // MARK: - 8D / width / boost effect
+
+    private func loadStereoFX() {
+        StereoFXUnit.register()
+        AVAudioUnit.instantiate(with: StereoFXUnit.componentDescription, options: []) { [weak self] unit, _ in
+            guard let unit else { return }
+            Task { @MainActor in self?.insertStereoFX(unit) }
+        }
+    }
+
+    /// Puts the effect between the reverb and the limiter (the limiter catches any boost peaks).
+    private func insertStereoFX(_ unit: AVAudioUnit) {
+        guard let fx = unit.auAudioUnit as? StereoFXUnit, let busFormat else { return }
+        let wasRunning = engine.isRunning
+        let wasPlaying = isPlaying
+        let time = isPlaying ? nodeTime : currentTime
+        if wasRunning { engine.stop() }
+        engine.attach(unit)
+        engine.disconnectNodeOutput(reverb)
+        engine.connect(reverb, to: unit, format: busFormat)
+        engine.connect(unit, to: limiter, format: busFormat)
+        stereoFX = fx
+        applyEffects()
+        if wasRunning {
+            try? engine.start()
+            if current != nil { restart(at: time, playing: wasPlaying) }
+        }
+    }
+
+    /// Moves the 8D position around your head.
+    private func stepEightD(_ now: Date) {
+        guard let fx = stereoFX else { return }
+        let period = max(settings.eightDPeriod, 2)
+        let t = now.timeIntervalSince(eightDStart)
+        fx.params[2] = Float(sin(2 * .pi * t / period))
+    }
+
+    // MARK: - Vocals only / instrumental
+
+    func stems(for track: Track) -> (vocals: URL, instrumental: URL)? {
+        separator.stems(for: statsKey(track), source: track.url)
+    }
+
+    func separateCurrent() {
+        guard let current else { return }
+        separator.separate(key: statsKey(current), source: current.url) { [weak self] in
+            self?.objectWillChange.send()
+        }
+    }
+
+    func setStemMode(_ mode: StemMode) {
+        guard let current, mode != stemMode else { return }
+        let url: URL
+        switch mode {
+        case .original: url = current.url
+        case .vocals:
+            guard let stems = stems(for: current) else { return }
+            url = stems.vocals
+        case .instrumental:
+            guard let stems = stems(for: current) else { return }
+            url = stems.instrumental
+        }
+        let time = isPlaying ? nodeTime : currentTime
+        let playing = isPlaying
+        cancelFade()
+        cancelGapless()
+        do { try load(current, into: active, url: url) } catch { return }
+        stemMode = mode
+        restart(at: time, playing: playing)
     }
 
     // MARK: - Sleep timer

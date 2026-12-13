@@ -13,6 +13,12 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "6.0", date: "Dec 14, 2026",
+            new: ["Vocals & instrumental: split any song into just the voice or just the beat with an on-device AI model",
+                  "8D audio: the music travels around your head",
+                  "Volume boost up to +6 dB",
+                  "Stereo width: mono, normal or wide",
+                  "Vinyl mode: the cover spins as a record while playing"]),
         ChangelogEntry(version: "5.7", date: "Dec 14, 2026",
             new: [],
             changed: ["Shuffle and repeat menus are now Liquid Glass (tinted with your glass colour if you picked one)"]),

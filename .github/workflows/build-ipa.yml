@@ -144,6 +144,11 @@ jobs:
               rm -rf "$EXT"
             fi
           fi
+          if [ -d "$APP/Frameworks" ]; then
+            for fw in "$APP"/Frameworks/*; do
+              codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$fw"
+            done
+          fi
           cp "$RUNNER_TEMP/profile.mobileprovision" "$APP/embedded.mobileprovision"
           codesign --force --sign "$SIGN_IDENTITY" --entitlements "$RUNNER_TEMP/entitlements.plist" --timestamp=none "$APP"
           codesign --verify --verbose "$APP"
