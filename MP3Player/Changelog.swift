@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "5.6", date: "Dec 14, 2026",
+            new: ["Shuffle and repeat in the player open a small menu: Off / Shuffle / Smart shuffle and Off / Repeat all / Repeat one"],
+            changed: ["Smart shuffle shows a small sparkle on the shuffle button"]),
         ChangelogEntry(version: "5.5", date: "Dec 13, 2026",
             new: ["Gapless playback: songs flow into each other with no gap",
                   "Smooth pause: pause and play fade instead of cutting hard",

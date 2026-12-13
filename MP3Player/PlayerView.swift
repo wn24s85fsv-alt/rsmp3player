@@ -8,6 +8,8 @@ struct PlayerView: View {
     @State private var scrubbing = false
     @State private var scrubValue: TimeInterval = 0
     @State private var heartPop = false
+    @State private var showShuffleMenu = false
+    @State private var showRepeatMenu = false
 
     private var shownTime: TimeInterval { scrubbing ? scrubValue : player.currentTime }
 
@@ -80,10 +82,30 @@ struct PlayerView: View {
 
             // Main controls
             HStack {
-                Button { player.shuffle.toggle() } label: {
+                Button { showShuffleMenu = true } label: {
                     Image(systemName: "shuffle")
                         .font(.title3)
                         .foregroundStyle(player.shuffle ? Color.primary : Color.secondary.opacity(0.6))
+                        .overlay(alignment: .topTrailing) {
+                            if player.shuffle && player.settings.smartShuffle {
+                                Image(systemName: "sparkle")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .offset(x: 7, y: -6)
+                            }
+                        }
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .popover(isPresented: $showShuffleMenu, arrowEdge: .bottom) {
+                    ModeMenu(title: "Shuffle", options: [
+                        .init(id: "off", icon: "arrow.right", title: "Off", detail: "Play in order"),
+                        .init(id: "shuffle", icon: "shuffle", title: "Shuffle", detail: "Completely random"),
+                        .init(id: "smart", icon: "sparkles", title: "Smart shuffle", detail: "More of what you love, less of what you skip")
+                    ], selected: shuffleSelection) { choice in
+                        player.shuffle = choice != "off"
+                        if choice != "off" { player.settings.smartShuffle = choice == "smart" }
+                        showShuffleMenu = false
+                    }
                 }
                 Spacer()
                 Button { player.previous() } label: {
@@ -101,10 +123,22 @@ struct PlayerView: View {
                     Image(systemName: "forward.fill").font(.system(size: 30))
                 }
                 Spacer()
-                Button { player.repeatMode = player.repeatMode.next } label: {
+                Button { showRepeatMenu = true } label: {
                     Image(systemName: player.repeatMode.icon)
                         .font(.title3)
                         .foregroundStyle(player.repeatMode == .off ? Color.secondary.opacity(0.6) : Color.primary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .popover(isPresented: $showRepeatMenu, arrowEdge: .bottom) {
+                    ModeMenu(title: "Repeat", options: [
+                        .init(id: RepeatMode.off.rawValue, icon: "arrow.right", title: "Off", detail: "Stop at the end of the playlist"),
+                        .init(id: RepeatMode.all.rawValue, icon: "repeat", title: "Repeat all", detail: "Start the playlist again"),
+                        .init(id: RepeatMode.one.rawValue, icon: "repeat.1", title: "Repeat one", detail: "Play this song on loop")
+                    ], selected: player.repeatMode.rawValue) { choice in
+                        player.repeatMode = RepeatMode(rawValue: choice) ?? .all
+                        showRepeatMenu = false
+                    }
                 }
             }
 
@@ -155,6 +189,11 @@ struct PlayerView: View {
         .onChange(of: player.current) { _, track in
             if track == nil { dismiss() }
         }
+    }
+
+    private var shuffleSelection: String {
+        guard player.shuffle else { return "off" }
+        return player.settings.smartShuffle ? "smart" : "shuffle"
     }
 
     private var isFavourite: Bool {
@@ -226,5 +265,69 @@ struct LyricsView: View {
                                startPoint: .top, endPoint: .bottom)
             )
         }
+    }
+}
+
+
+/// Small pop-up for choosing shuffle / repeat, so you always see what's on.
+private struct ModeMenu: View {
+    struct Option: Identifiable {
+        let id: String
+        let icon: String
+        let title: String
+        let detail: String
+    }
+
+    let title: String
+    let options: [Option]
+    let selected: String
+    let onSelect: (String) -> Void
+    @State private var appeared = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title.uppercased())
+                .font(.caption2.weight(.bold))
+                .tracking(1.2)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .padding(.top, 4)
+            ForEach(options) { option in
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { onSelect(option.id) }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: option.icon)
+                            .font(.body.weight(.semibold))
+                            .frame(width: 26)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(option.title).font(.subheadline.weight(.semibold))
+                            Text(option.detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        if option.id == selected {
+                            Image(systemName: "checkmark")
+                                .font(.footnote.weight(.bold))
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 9)
+                    .background(Color.white.opacity(option.id == selected ? 0.12 : 0),
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(8)
+        .frame(width: 280)
+        .scaleEffect(appeared ? 1 : 0.85)
+        .opacity(appeared ? 1 : 0)
+        .onAppear {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { appeared = true }
+        }
+        .presentationCompactAdaptation(.popover)
+        .presentationBackground(.ultraThinMaterial)
     }
 }
