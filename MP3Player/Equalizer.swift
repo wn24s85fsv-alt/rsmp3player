@@ -38,6 +38,12 @@ final class EqualizerStore: ObservableObject {
     @Published var enabled: Bool { didSet { apply(); save() } }
     @Published private(set) var gains: [Float] { didSet { apply(); save() } }
     @Published private(set) var presetName: String { didSet { save() } }
+    /// Playlist name → preset name. Those playlists use their own EQ.
+    @Published private(set) var playlistPresets: [String: String] {
+        didSet { defaults.set(playlistPresets, forKey: "eq.playlists"); apply() }
+    }
+    /// The playlist that's playing right now
+    @Published private(set) var activePlaylist: String?
 
     private let node: AVAudioUnitEQ
     private let defaults = UserDefaults.standard
@@ -48,6 +54,7 @@ final class EqualizerStore: ObservableObject {
         let stored = (defaults.array(forKey: "eq.gains") as? [NSNumber])?.map { $0.floatValue }
         gains = (stored?.count == 10 ? stored : nil) ?? Self.presets[0].gains
         presetName = defaults.string(forKey: "eq.preset") ?? "Flat"
+        playlistPresets = defaults.dictionary(forKey: "eq.playlists") as? [String: String] ?? [:]
 
         for (i, band) in node.bands.enumerated() {
             band.frequency = Self.frequencies[i]
@@ -58,7 +65,28 @@ final class EqualizerStore: ObservableObject {
         apply()
     }
 
-    var summary: String { enabled ? presetName : "Off" }
+    var summary: String {
+        guard enabled else { return "Off" }
+        return playlistOverride?.name ?? presetName
+    }
+
+    /// Preset forced by the playing playlist, if any.
+    var playlistOverride: EQPreset? {
+        guard let playlist = activePlaylist, let name = playlistPresets[playlist] else { return nil }
+        return Self.presets.first { $0.name == name }
+    }
+
+    func setActivePlaylist(_ name: String?) {
+        guard name != activePlaylist else { return }
+        activePlaylist = name
+        apply()
+    }
+
+    func setPreset(_ presetName: String?, forPlaylist playlist: String) {
+        var map = playlistPresets
+        map[playlist] = presetName
+        playlistPresets = map
+    }
 
     func select(_ preset: EQPreset) {
         gains = preset.gains
@@ -73,12 +101,13 @@ final class EqualizerStore: ObservableObject {
     }
 
     private func apply() {
+        let active = playlistOverride?.gains ?? gains
         for (i, band) in node.bands.enumerated() {
-            band.gain = enabled ? gains[i] : 0
+            band.gain = enabled ? active[i] : 0
             band.bypass = !enabled
         }
         // Headroom so boosts don't clip
-        let peak = enabled ? max(gains.max() ?? 0, 0) : 0
+        let peak = enabled ? max(active.max() ?? 0, 0) : 0
         node.globalGain = -peak * 0.6
     }
 
@@ -93,6 +122,7 @@ final class EqualizerStore: ObservableObject {
 
 struct EqualizerView: View {
     @EnvironmentObject private var eq: EqualizerStore
+    @EnvironmentObject private var player: Player
 
     var body: some View {
         ScrollView {
@@ -101,6 +131,17 @@ struct EqualizerView: View {
                     .font(.body.weight(.semibold))
                     .padding(16)
                     .themedSurface(cornerRadius: 20)
+
+                if let override = eq.playlistOverride, let playlist = eq.activePlaylist, eq.enabled {
+                    HStack(spacing: 10) {
+                        Image(systemName: "rectangle.stack")
+                        Text("Now using **\(override.name)** for \(playlist). The sliders below are your default EQ.")
+                            .font(.caption)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .themedSurface(cornerRadius: 16)
+                }
 
                 // Presets
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -162,6 +203,43 @@ struct EqualizerView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
+                .padding(16)
+                .themedSurface(cornerRadius: 20)
+                .opacity(eq.enabled ? 1 : 0.4)
+                .disabled(!eq.enabled)
+
+                // EQ per playlist
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Per playlist").font(.headline)
+                    Text("Pick a preset for a playlist and it switches on by itself whenever that playlist plays.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    ForEach(player.playlists) { playlist in
+                        HStack(spacing: 12) {
+                            ArtworkView(image: playlist.cover, cornerRadius: 8)
+                                .frame(width: 38, height: 38)
+                            Text(playlist.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Spacer()
+                            Menu {
+                                Button("Default") { eq.setPreset(nil, forPlaylist: playlist.name) }
+                                ForEach(EqualizerStore.presets) { preset in
+                                    Button(preset.name) { eq.setPreset(preset.name, forPlaylist: playlist.name) }
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(eq.playlistPresets[playlist.name] ?? "Default")
+                                    Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                                }
+                                .font(.subheadline)
+                                .foregroundStyle(eq.playlistPresets[playlist.name] == nil ? Color.secondary : Color.primary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Color.white.opacity(0.08), in: Capsule())
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
                 .themedSurface(cornerRadius: 20)
                 .opacity(eq.enabled ? 1 : 0.4)

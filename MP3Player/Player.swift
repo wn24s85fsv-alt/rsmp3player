@@ -89,6 +89,21 @@ final class Player: NSObject, ObservableObject {
     // Resume
     private var lastResumeSave = Date.distantPast
 
+    /// Lets Siri / Shortcuts reach the player.
+    static weak var shared: Player?
+    /// Tells the equalizer which playlist is playing (for per-playlist EQ).
+    var onPlaylistChange: ((String?) -> Void)?
+
+    // Master volume = sleep-timer fade × smooth pause fade
+    private var sleepVolume: Float = 1 { didSet { applyMasterVolume() } }
+    private var pauseVolume: Float = 1 { didSet { applyMasterVolume() } }
+    private var pauseTask: Task<Void, Never>?
+
+    // Gapless: the next song waiting on the other deck
+    private var gaplessNext: (deck: Int, track: Track)?
+    // Smart shuffle: recently played songs
+    private var recent: [String] = []
+
     // Live Activity (Dynamic Island, lock screen, StandBy)
     let liveActivity = LiveActivityManager()
 
@@ -120,6 +135,7 @@ final class Player: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        Player.shared = self
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         prepareFolder()
         [deckMixer, boostNode, varispeed, eqNode, reverb, limiter].forEach { engine.attach($0) }
@@ -172,6 +188,7 @@ final class Player: NSObject, ObservableObject {
                 self.stats.listened(dt)
                 self.checkSleepTimer()
                 self.checkCrossfade()
+                self.checkGapless()
                 if now.timeIntervalSince(self.lastResumeSave) > 5 { self.saveResume() }
             }
             .store(in: &bag)
@@ -271,7 +288,7 @@ final class Player: NSObject, ObservableObject {
         guard let first = favs.first else { return }
         currentPlaylist = playlist
         favouritesOnly = true
-        play(shuffle ? (favs.randomElement() ?? first) : first)
+        play(shuffle ? (shufflePick(from: favs) ?? first) : first)
     }
 
     func play(_ track: Track, in playlist: Playlist? = nil) {
@@ -282,6 +299,9 @@ final class Player: NSObject, ObservableObject {
         do {
             try AVAudioSession.sharedInstance().setActive(true)
             cancelFade()
+            cancelGapless()
+            pauseTask?.cancel()
+            pauseVolume = 1
             generation += 1
             decks.forEach { $0.stop() }
             try load(track, into: active)
@@ -323,6 +343,9 @@ final class Player: NSObject, ObservableObject {
         currentTime = 0
         stats.begin(key: statsKey(track), title: track.title,
                     playlist: currentPlaylist?.name ?? "", duration: duration)
+        recent.append(statsKey(track))
+        if recent.count > 8 { recent.removeFirst() }
+        onPlaylistChange?(currentPlaylist?.name)
         loadInfo(for: track)
     }
 
@@ -357,6 +380,9 @@ final class Player: NSObject, ObservableObject {
     private func restart(at time: TimeInterval, playing: Bool) {
         guard file != nil else { return }
         cancelFade()
+        cancelGapless()
+        pauseTask?.cancel()
+        pauseVolume = 1
         generation += 1
         decks.forEach { $0.stop() }
         if !engine.isRunning { try? engine.start() }
@@ -429,6 +455,7 @@ final class Player: NSObject, ObservableObject {
     // MARK: - Effects (slowed + reverb, volume leveling)
 
     private func applyEffects() {
+        cancelGapless()
         let target = settings.slowed ? settings.speed : 1
         playbackRate = target
         rampRate(to: Float(target))
@@ -505,24 +532,25 @@ final class Player: NSObject, ObservableObject {
     func setSleepTimer(minutes: Int?) {
         sleepAtEndOfSong = false
         sleepEnd = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
-        engine.mainMixerNode.outputVolume = 1
+        sleepVolume = 1
     }
 
     func setSleepAtEndOfSong() {
         sleepEnd = nil
         sleepAtEndOfSong = true
-        engine.mainMixerNode.outputVolume = 1
+        sleepVolume = 1
+        cancelGapless()
     }
 
     private func checkSleepTimer() {
         guard let end = sleepEnd else { return }
         let remaining = end.timeIntervalSinceNow
         if remaining <= 0 {
-            pause()
+            togglePlayPause(smooth: false)
             sleepEnd = nil
-            engine.mainMixerNode.outputVolume = 1
+            sleepVolume = 1
         } else if remaining < 10 {
-            engine.mainMixerNode.outputVolume = Float(remaining / 10)   // fade out over the last 10 s
+            sleepVolume = Float(remaining / 10)   // fade out over the last 10 s
         }
     }
 
@@ -581,7 +609,7 @@ final class Player: NSObject, ObservableObject {
     func playPlaylist(_ playlist: Playlist, shuffled: Bool = false) {
         guard let first = playlist.tracks.first else { return }
         shuffle = shuffled
-        play(shuffled ? (playlist.tracks.randomElement() ?? first) : first, in: playlist)
+        play(shuffled ? (shufflePick(from: playlist.tracks) ?? first) : first, in: playlist)
     }
 
     private func loadInfo(for track: Track) {
@@ -615,22 +643,130 @@ final class Player: NSObject, ObservableObject {
         if isPlaying { togglePlayPause() }
     }
 
-    func togglePlayPause() {
+    func togglePlayPause() { togglePlayPause(smooth: true) }
+
+    /// smooth = fade out/in over ~0.35 s (Settings › Playback › Smooth pause)
+    func togglePlayPause(smooth: Bool) {
         guard current != nil else { return }
+        let fadeOn = smooth && settings.smoothPause
+        pauseTask?.cancel()
         if isPlaying {
             currentTime = nodeTime
-            decks.forEach { $0.pause() }
             isPlaying = false
+            cancelGapless()
             saveResume()
+            if fadeOn {
+                pauseTask = Task { [weak self] in
+                    guard let self else { return }
+                    await self.rampPause(to: 0, over: 0.35)
+                    guard !Task.isCancelled, !self.isPlaying else { return }
+                    self.decks.forEach { $0.pause() }
+                }
+            } else {
+                decks.forEach { $0.pause() }
+            }
         } else {
             if let end = sleepEnd, end <= Date() { sleepEnd = nil }
-            if sleepEnd == nil { engine.mainMixerNode.outputVolume = 1 }
+            if sleepEnd == nil { sleepVolume = 1 }
             if !engine.isRunning { try? engine.start() }
+            if fadeOn && pauseVolume >= 0.99 { pauseVolume = 0 }
+            if !fadeOn { pauseVolume = 1 }
             node.play()
             if let fade { decks[fade.from].play() }
             isPlaying = true
+            if fadeOn {
+                pauseTask = Task { [weak self] in await self?.rampPause(to: 1, over: 0.35) }
+            }
         }
         updateNowPlaying()
+    }
+
+    private func rampPause(to target: Float, over seconds: Double) async {
+        let start = pauseVolume
+        let steps = 14
+        for i in 1...steps {
+            try? await Task.sleep(nanoseconds: UInt64(seconds / Double(steps) * 1_000_000_000))
+            if Task.isCancelled { return }
+            pauseVolume = start + (target - start) * Float(i) / Float(steps)
+        }
+    }
+
+    private func applyMasterVolume() {
+        engine.mainMixerNode.outputVolume = sleepVolume * pauseVolume
+    }
+
+    // MARK: - Gapless
+
+    private func checkGapless() {
+        guard settings.gapless, crossfade.seconds < 1, gaplessNext == nil, fade == nil,
+              !sleepAtEndOfSong, current != nil, isPlaying else { return }
+        let remaining = (duration - currentTime) / max(playbackRate, 0.1)
+        guard remaining < 2, remaining > 0.25, let upcoming = upcoming(auto: true) else { return }
+        prepareGapless(upcoming)
+    }
+
+    /// Loads the next song on the other deck and starts it exactly when the current one ends.
+    private func prepareGapless(_ track: Track) {
+        guard let file, let last = node.lastRenderTime, last.isHostTimeValid,
+              let t = node.playerTime(forNodeTime: last) else { return }
+        let framesLeft = Double(file.length - (seekFrames[active] + t.sampleTime))
+        guard framesLeft > 0 else { return }
+        let to = 1 - active
+        do { try load(track, into: to) } catch { return }
+        let seconds = framesLeft / sampleRate / max(playbackRate, 0.1)
+        let startTime = AVAudioTime(hostTime: last.hostTime + AVAudioTime.hostTime(forSeconds: seconds))
+        deckFade[to] = 1
+        applyDeckVolumes()
+        schedule(to, from: 0)
+        decks[to].play(at: startTime)
+        gaplessNext = (to, track)
+    }
+
+    /// Called when the current song ends: the next one is already playing.
+    private func finishGapless(_ next: (deck: Int, track: Track)) {
+        gaplessNext = nil
+        let from = active
+        active = next.deck
+        decks[from].stop()
+        begin(next.track)
+        updateNowPlaying()
+        saveResume()
+    }
+
+    private func cancelGapless() {
+        guard let next = gaplessNext else { return }
+        gaplessNext = nil
+        decks[next.deck].stop()
+    }
+
+    // MARK: - Smart shuffle
+
+    /// Random pick; with Smart shuffle, songs you play a lot and favourites come up more,
+    /// songs you skip and songs you just heard come up less.
+    private func shufflePick(from list: [Track]) -> Track? {
+        let others = list.filter { $0 != current }
+        let pool = others.isEmpty ? list : others
+        guard settings.smartShuffle, pool.count > 1 else { return pool.randomElement() }
+        let weights = pool.map(shuffleWeight)
+        let total = weights.reduce(0, +)
+        var roll = Double.random(in: 0..<total)
+        for (track, weight) in zip(pool, weights) {
+            roll -= weight
+            if roll < 0 { return track }
+        }
+        return pool.last
+    }
+
+    private func shuffleWeight(_ track: Track) -> Double {
+        let key = statsKey(track)
+        var weight = 1.0
+        if let song = stats.data.songs[key] {
+            weight += min(Double(song.plays), 20) * 0.1
+            weight -= min(Double(song.skips), 10) * 0.07
+        }
+        if favourites.contains(key) { weight *= 1.6 }
+        if recent.suffix(5).contains(key) { weight *= 0.15 }
+        return max(weight, 0.15)
     }
 
     /// Stop: halts playback and rewinds to the start of the song.
@@ -641,6 +777,7 @@ final class Player: NSObject, ObservableObject {
 
     private func unload() {
         cancelFade()
+        cancelGapless()
         generation += 1
         decks.forEach { $0.stop() }
         files = [nil, nil]
@@ -665,10 +802,7 @@ final class Player: NSObject, ObservableObject {
         if auto, repeatMode == .one, let current { return current }
         let list = queue
         guard !list.isEmpty else { return nil }
-        if shuffle {
-            let others = list.filter { $0 != current }
-            return others.randomElement() ?? list[0]
-        }
+        if shuffle { return shufflePick(from: list) ?? list[0] }
         guard let current, let i = list.firstIndex(of: current) else { return list[0] }
         if i + 1 < list.count { return list[i + 1] }
         if repeatMode != .off || !auto { return list[0] }
@@ -676,6 +810,10 @@ final class Player: NSObject, ObservableObject {
     }
 
     func next(auto: Bool = false) {
+        if auto, let waiting = gaplessNext {
+            finishGapless(waiting)
+            return
+        }
         if auto && sleepAtEndOfSong {
             sleepAtEndOfSong = false
             stop()
@@ -793,8 +931,18 @@ final class Player: NSObject, ObservableObject {
             .sink { [weak self] note in
                 guard let self,
                       let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-                      AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
-                if self.isPlaying { self.togglePlayPause() }
+                      let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
+                if reason == .oldDeviceUnavailable {
+                    // headphones removed: stop right away, no fade on the speaker
+                    if self.isPlaying { self.togglePlayPause(smooth: false) }
+                } else if reason == .newDeviceAvailable, self.settings.headphoneAutoPlay,
+                          !self.isPlaying, self.current != nil {
+                    let headphones: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .bluetoothLE,
+                                                                .bluetoothHFP, .usbAudio, .carAudio]
+                    if AVAudioSession.sharedInstance().currentRoute.outputs.contains(where: { headphones.contains($0.portType) }) {
+                        self.togglePlayPause()
+                    }
+                }
             }
             .store(in: &bag)
 

@@ -19,6 +19,10 @@ final class PlaybackSettings: ObservableObject {
     @Published var levelMode: LevelMode { didSet { save("levelMode", levelMode.rawValue) } }
     @Published var resume: Bool { didSet { save("resume", resume) } }
     @Published var autoPlay: Bool { didSet { save("autoPlay", autoPlay) } }
+    @Published var gapless: Bool { didSet { save("gapless", gapless) } }
+    @Published var smoothPause: Bool { didSet { save("smoothPause", smoothPause) } }
+    @Published var smartShuffle: Bool { didSet { save("smartShuffle", smartShuffle) } }
+    @Published var headphoneAutoPlay: Bool { didSet { save("headphoneAutoPlay", headphoneAutoPlay) } }
 
     /// Called after any change so the player can apply it.
     var onChange: (() -> Void)?
@@ -34,6 +38,10 @@ final class PlaybackSettings: ObservableObject {
         levelMode = LevelMode(rawValue: d.object(forKey: "pb.levelMode") as? Int ?? 1) ?? .normal
         resume = d.object(forKey: "pb.resume") as? Bool ?? true
         autoPlay = d.object(forKey: "pb.autoPlay") as? Bool ?? false
+        gapless = d.object(forKey: "pb.gapless") as? Bool ?? true
+        smoothPause = d.object(forKey: "pb.smoothPause") as? Bool ?? true
+        smartShuffle = d.object(forKey: "pb.smartShuffle") as? Bool ?? true
+        headphoneAutoPlay = d.object(forKey: "pb.headphoneAutoPlay") as? Bool ?? true
     }
 
     private func save(_ key: String, _ value: Any) {

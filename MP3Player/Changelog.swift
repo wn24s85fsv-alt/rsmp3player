@@ -13,6 +13,14 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "5.5", date: "Dec 13, 2026",
+            new: ["Gapless playback: songs flow into each other with no gap",
+                  "Smooth pause: pause and play fade instead of cutting hard",
+                  "Smart shuffle: favourites and most-played songs come up more, skipped songs less",
+                  "Auto-play when headphones or AirPods connect",
+                  "EQ per playlist: every playlist can have its own preset",
+                  "\"Heart current song\" for Siri, the Action Button and Back Tap",
+                  "Settings › Playback"]),
         ChangelogEntry(version: "5.4", date: "Dec 12, 2026",
             new: [],
             removed: ["Settings › Dynamic Island (the custom Live Activity needs a second signing profile that isn't available)"]),

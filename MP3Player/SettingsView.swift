@@ -96,6 +96,7 @@ struct SettingsView: View {
                     LevelingSection()
                     SleepTimerSection()
                     ResumeSection()
+                    PlaybackSection()
 
                     // MP4 (hidden video player)
                     VStack(spacing: 0) {
@@ -635,6 +636,48 @@ private struct ResumeContent: View {
                 .opacity(settings.resume ? 1 : 0.4)
             Text("When you open the app, your last song is ready exactly where you stopped.")
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+
+// MARK: - Playback
+
+private struct PlaybackSection: View {
+    @EnvironmentObject private var player: Player
+    var body: some View { PlaybackContent(settings: player.settings) }
+}
+
+private struct PlaybackContent: View {
+    @ObservedObject var settings: PlaybackSettings
+
+    private var summary: String {
+        let on = [settings.gapless, settings.smoothPause, settings.smartShuffle, settings.headphoneAutoPlay].filter { $0 }.count
+        return on == 0 ? "Off" : "\(on) on"
+    }
+
+    var body: some View {
+        DropdownCard(icon: "slider.horizontal.3", title: "Playback", value: summary) {
+            option("Gapless playback", "Songs flow into each other with no gap. Used when crossfade is off.", $settings.gapless)
+            option("Smooth pause", "Pause and play fade out and in instead of cutting hard.", $settings.smoothPause)
+            option("Smart shuffle", "Shuffle plays songs you love more often and songs you skip less.", $settings.smartShuffle)
+            option("Auto-play with headphones", "Connect AirPods or headphones and your music continues.", $settings.headphoneAutoPlay)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Heart from the lock screen", systemImage: "heart.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.red)
+                Text("iOS no longer shows a heart on the lock screen player. Instead, say \"Hey Siri, heart this song in RSMP3\", or set your Action Button (Settings › Action Button › Shortcut) or Back Tap to \"Heart song\".")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func option(_ title: String, _ detail: String, _ value: Binding<Bool>) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(title, isOn: value).font(.subheadline.weight(.semibold))
+            Text(detail).font(.caption).foregroundStyle(.secondary)
         }
     }
 }

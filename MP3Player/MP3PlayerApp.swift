@@ -11,7 +11,10 @@ struct MP3PlayerApp: App {
     init() {
         let player = Player()
         _player = StateObject(wrappedValue: player)
-        _equalizer = StateObject(wrappedValue: EqualizerStore(node: player.eqNode))
+        let equalizer = EqualizerStore(node: player.eqNode)
+        _equalizer = StateObject(wrappedValue: equalizer)
+        player.onPlaylistChange = { [weak equalizer] name in equalizer?.setActivePlaylist(name) }
+        equalizer.setActivePlaylist(player.currentPlaylist?.name)
     }
 
     var body: some Scene {
