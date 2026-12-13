@@ -5,3 +5,5 @@ Payload/
 Vendor/onnxruntime/
 ort.zip
 ort-unzipped/
+ort.nupkg
+ort-xcf/
