@@ -2,3 +2,6 @@ build/
 *.xcodeproj
 Payload/
 *.ipa
+Vendor/onnxruntime/
+ort.zip
+ort-unzipped/

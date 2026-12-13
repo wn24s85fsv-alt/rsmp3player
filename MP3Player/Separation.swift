@@ -1,13 +1,7 @@
 import Foundation
 import AVFoundation
 import Accelerate
-#if canImport(OnnxRuntimeBindings)
-import OnnxRuntimeBindings
-#elseif canImport(onnxruntime_objc)
-import onnxruntime_objc
-#elseif canImport(onnxruntime)
-import onnxruntime
-#endif
+// ONNX Runtime comes in through MP3Player/ORT-Bridging-Header.h
 
 /// "Vocals only / Instrumental" with an on-device AI model (Spleeter 2-stems, ONNX export by sherpa-onnx).
 /// The model is downloaded once on first use; each song is separated once and saved.

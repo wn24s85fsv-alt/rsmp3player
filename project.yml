@@ -13,19 +13,22 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
-packages:
-  OnnxRuntime:
-    url: https://github.com/microsoft/onnxruntime-swift-package-manager
-    from: 1.20.0
 targets:
   MP3Player:
     type: application
     platform: iOS
-    sources: [MP3Player, Shared]
+    sources:
+      - MP3Player
+      - Shared
+      - path: Vendor/ORTObjC
+        excludes: ["include/**", "LICENSE"]
     dependencies:
       - target: LiveActivity
-      - package: OnnxRuntime
-        product: onnxruntime
+      # ONNX Runtime library, downloaded by the build from download.onnxruntime.ai
+      - framework: Vendor/onnxruntime/onnxruntime.xcframework
+        embed: false
+      - sdk: CoreML.framework
+      - sdk: Accelerate.framework
     info:
       path: MP3Player/Info.plist
       properties:
@@ -43,6 +46,12 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID)"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OBJC_BRIDGING_HEADER: MP3Player/ORT-Bridging-Header.h
+        ORT_HEADERS: "$(SRCROOT)/Vendor/onnxruntime/Headers"
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/Vendor/ORTObjC/include", "$(SRCROOT)/Vendor/ORTObjC", "$(ORT_HEADERS)"]
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++20
+        CLANG_ENABLE_OBJC_ARC: "YES"
+        OTHER_LDFLAGS: ["-lc++"]
         UPDATE_BASE_URL: ""
   LiveActivity:
     type: app-extension

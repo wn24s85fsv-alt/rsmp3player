@@ -100,6 +100,31 @@ jobs:
           echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
+      - name: Download ONNX Runtime (official iOS package)
+        run: |
+          for v in 1.32.0 1.31.1 1.31.0 1.30.1 1.30.0; do
+            if curl -fsSL -o ort.zip "https://download.onnxruntime.ai/pod-archive-onnxruntime-c-$v.zip"; then
+              echo "ONNX Runtime $v"; break
+            fi
+          done
+          test -s ort.zip
+          mkdir -p ort-unzipped Vendor/onnxruntime
+          unzip -q ort.zip -d ort-unzipped
+          find ort-unzipped -maxdepth 3 | head -40
+          XCF=$(find ort-unzipped -maxdepth 3 -name "*.xcframework" | head -1)
+          rm -rf Vendor/onnxruntime/onnxruntime.xcframework
+          cp -R "$XCF" Vendor/onnxruntime/onnxruntime.xcframework
+          HDR=$(dirname "$(find ort-unzipped -name onnxruntime_c_api.h | head -1)")
+          mkdir -p Vendor/onnxruntime/Headers
+          cp "$HDR"/*.h Vendor/onnxruntime/Headers/
+          ls Vendor/onnxruntime/Headers
+          BIN=$(find Vendor/onnxruntime/onnxruntime.xcframework -path "*ios-arm64/*" -type f -name "onnxruntime*" ! -name "*.h" | head -1)
+          echo "binary: $BIN"; file "$BIN"
+          if ! file "$BIN" | grep -q "ar archive"; then
+            echo "dynamic framework: embedding it"
+            sed -i '' 's/        embed: false/        embed: true/' project.yml
+          fi
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
