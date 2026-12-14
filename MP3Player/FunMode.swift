@@ -167,6 +167,12 @@ struct FunView: View {
         .onAppear {
             FinanceStore.shared.update()
             EmpireStore.shared.update()
+            // one-time sorry gift: Döner drop didn't pay when you left mid-game (fixed in 7.6.1)
+            if !UserDefaults.standard.bool(forKey: "gift.donerDrop.1") {
+                UserDefaults.standard.set(true, forKey: "gift.donerDrop.1")
+                eco.earn(5_000, .bonus, "Sorry gift: Döner drop payouts")
+                eco.show("🎁 Sorry gift: +5,000 ♿ for the Döner drop bug")
+            }
         }
         .onChange(of: game == nil) { _, home in
             // random events only pop up on the games screen itself

@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.6.2", date: "Dec 14, 2026",
+            new: ["Döner drop combo bonus: clear lines with pieces in a row and every line pays 10 more (110, 120, 130 …)",
+                  "A one-time sorry gift of 5,000 ♿ for the Döner drop payout bug, waiting on the games screen"]),
         ChangelogEntry(version: "7.6.1", date: "Dec 14, 2026",
             new: [],
             fixed: ["Döner drop now pays the 100 coins the moment you clear a line. Before, leaving with the back arrow lost them"]),

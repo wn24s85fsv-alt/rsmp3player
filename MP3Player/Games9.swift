@@ -898,7 +898,9 @@ final class DropModel: NSObject, ObservableObject {
     private var flashTask: Task<Void, Never>?
 
     /// 100 coins for every line cleared: a single = 100, a 4-line clear = 400.
-    var coins: Int { lines * 100 }
+    /// Coins paid this game (already in the wallet).
+    @Published var earned = 0
+    var coins: Int { earned }
 
     /// Seconds per row at the current level.
     private var gravity: Double { pow(max(0.05, 0.8 - Double(level - 1) * 0.007), Double(level - 1)) }
@@ -932,6 +934,7 @@ final class DropModel: NSObject, ObservableObject {
         holdUsed = false
         score = 0
         lines = 0
+        earned = 0
         level = 1
         backToBack = false
         combo = -1
@@ -1147,10 +1150,14 @@ final class DropModel: NSObject, ObservableObject {
         }
         score += points * level
         if n > 0 {
+            // 100 per line, +10 per line for every clear in a row (combo 1 = 110, combo 2 = 120 …)
+            let perLine = 100 + 10 * max(0, combo)
+            let pay = n * perLine
+            earned += pay
             // paid right away, so leaving mid-game never loses coins
-            Economy.shared.earn(n * 100, .games, "Döner drop (\(n) line\(n == 1 ? "" : "s"))")
+            Economy.shared.earn(pay, .games, "Döner drop (\(n) line\(n == 1 ? "" : "s")\(combo > 0 ? ", combo \(combo)" : ""))")
             Economy.shared.count("dropLines", by: Double(n))
-            show((label.map { $0 + "  " } ?? "") + "+\(n * 100) ♿")
+            show((label.map { $0 + "  " } ?? "") + "+\(pay) ♿")
         } else if let label {
             show(label)
         }
