@@ -104,6 +104,7 @@ struct SettingsView: View {
                     WidthSection()
                     VinylSection()
                     VocalsSection()
+                    GamesTitleSection()
 
                     // Formatter (opens its own screen)
                     DropdownCard(icon: "tag", title: "Formatter", value: "") {
@@ -652,6 +653,43 @@ private struct NightcoreContent: View {
             .opacity(settings.nightcore ? 1 : 0.4)
 
             Text("Faster and higher, like the classic nightcore edits. Sparkle adds bright highs and a bit of bass punch. Turning it on switches Slowed + reverb off.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Games screen titles
+
+private struct GamesTitleSection: View {
+    @AppStorage("games.titleColor") private var hex = "FFFFFF"
+
+    private let swatches: [(String, String)] = [
+        ("White", "FFFFFF"), ("Pink", "FF8FC8"), ("Gold", "FFD166"),
+        ("Mint", "7BE0B5"), ("Sky", "7CC8FF"), ("Lilac", "C3A6FF")
+    ]
+
+    var body: some View {
+        DropdownCard(icon: "textformat", title: "Games titles",
+                     value: swatches.first { $0.1 == hex }?.0 ?? "Custom") {
+            Text("have fun!!!")
+                .font(.system(size: 26, weight: .light, design: .serif))
+                .italic()
+                .foregroundStyle(Color(hex: hex) ?? .white)
+                .frame(maxWidth: .infinity)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(swatches, id: \.1) { name, value in
+                    Chip(title: name, selected: hex == value) { hex = value }
+                }
+            }
+
+            ColorPicker("Custom color",
+                        selection: Binding(get: { Color(hex: hex) ?? .white },
+                                           set: { if let h = $0.hexString { hex = h } }),
+                        supportsOpacity: false)
+                .font(.subheadline.weight(.semibold))
+
+            Text("The colour of the small titles under each game on the games screen.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

@@ -76,7 +76,7 @@ CI details:
 - **Search.swift**, **Gravity.swift** (tilt physics home screen), **Shake.swift** (shake, ghost gesture, dynamic
   "welcome back." intro), **Theme.swift** (themes, Liquid Glass, `LiquidGlassBackground`, colour from cover).
 - **SettingsView.swift:** dropdown cards in this order: Updates (+ update log), Themes, EQ, Crossfade, Slowed+reverb,
-  Nightcore, Leveling, Sleep timer, Resume, Playback, 8D, Boost, Width, Vinyl, Vocals, Formatter, MP4.
+  Nightcore, Leveling, Sleep timer, Resume, Playback, 8D, Boost, Width, Vinyl, Vocals, Games titles, Formatter, MP4.
 - **FormatterView.swift** + **TagEditor.swift:** ID3/FLAC tag editor for files in `RSFormat`.
   - The purple "Artist & album to all songs" button copies only artist and album.
 - **Updater.swift**, **Changelog.swift**, **VideoPlayer.swift** (MP4 player, AppDelegate orientation),
@@ -96,6 +96,12 @@ CI details:
   `OptionPill`, `RoundResult`. `CardFace` / `CardBack` from Games.swift are shared.
 - **Games8.swift:** skill games that `earn(…, .games, …)`: Döner rush, Meat slicer, Endless roller, Cover memory, Lock
   picker (CoreMotion tilt + haptics), Basketball.
+- **Games9.swift:** more skill games: Sauce aim, Onion juggling, Tilt maze (CoreMotion), Spit spinner, Döner drop
+  (falling blocks with handheld rules: 7-bag, hold, 5 next, ghost, SRS kicks, T-spins, B2B; d-pad + A/B under it).
+- **Tile titles:** every game tile has a title (`GameTile("Name") { … }`) in light serif italic like the "have fun!!!"
+  intro. The colour is `@AppStorage("games.titleColor")` (hex, default white), set in Settings › Games titles.
+- **Canvas gotcha:** a nested func inside a `Canvas` closure is nonisolated. Copy `@MainActor` model values into
+  locals first, or mark static constants `nonisolated static let`.
 - **BossFight.swift:** three onion bosses, bullet-hell, gear from the shop. **Pet.swift:** 🦊 pet with rooms, needs,
   5 evolution stages. **Diary.swift:** entries, pinned songs, Face ID lock.
 

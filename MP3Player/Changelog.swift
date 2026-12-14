@@ -13,6 +13,12 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.4", date: "Dec 14, 2026",
+            new: ["Döner drop: falling-block puzzle with the handheld rules (hold, 5 next pieces, ghost piece, hard drop, T-spins, back-to-back) and a d-pad with A/B buttons under the screen",
+                  "Sauce aim, Onion juggling, Tilt maze (tilt the phone) and Spit spinner: 4 new skill games that pay coins",
+                  "Small titles under every game on the games screen, in the \"have fun\" font",
+                  "Games titles (Settings): pick the colour of those titles",
+                  "New achievement: Line chef"]),
         ChangelogEntry(version: "7.3", date: "Dec 14, 2026",
             new: ["Nightcore (Settings): faster and higher, with Light, Classic and Extreme presets and a Sparkle slider for bright highs",
                   "10 new gambling games: Hi-Lo, Onion tower, Limbo, Dice, Plinko, Video poker, Shell game, Hot potato (outlast Zoran for a bonus), Wheel with a ⭐ bonus spin up to 50× and a Coin pusher",

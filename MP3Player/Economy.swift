@@ -364,7 +364,8 @@ enum AppAchievements {
             ("rushOrders", 100, "Döner chef", "Serve 100 orders in Döner rush.", "🧑‍🍳", 500),
             ("memoryPerfect", 1, "Photographic memory", "Clear cover memory in 8 moves.", "🧠", 800),
             ("safesCracked", 10, "Safecracker", "Crack 10 safes in the lock picker.", "🔐", 600),
-            ("hoopStreak", 10, "On fire", "Score 10 baskets in a row.", "🏀", 600)
+            ("hoopStreak", 10, "On fire", "Score 10 baskets in a row.", "🏀", 600),
+            ("dropLines", 100, "Line chef", "Clear 100 lines in Döner drop.", "🧱", 600)
         ]
         for c in counters {
             list.append(.init(id: "cnt.\(c.0).\(Int(c.1))", name: c.2, desc: c.3, emoji: c.4, reward: c.5,

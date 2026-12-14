@@ -6,7 +6,8 @@ struct FunView: View {
 
     enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe, doner, snake, fortune, wallet, shop, profile, pet, boss, diary, mines, crash, stack, stocks, bank, lottery, secret, estate, crypto, rival, trophies, heist,
                 hilo, tower, limbo, dice, plinko, poker, shell, potato, wheel, pusher,
-                rush, slicer, roller, memory, lockpick, hoops }
+                rush, slicer, roller, memory, lockpick, hoops,
+                sauce, juggle, maze, spinner, drop }
     @State private var game: Game?
     @State private var shopStart = ShopCategory.pet
     @State private var shopReturn: Game?
@@ -117,6 +118,16 @@ struct FunView: View {
                 LockPickerGame { open(nil) }.transition(.opacity)
             case .hoops?:
                 BasketballGame { open(nil) }.transition(.opacity)
+            case .sauce?:
+                SauceAimGame { open(nil) }.transition(.opacity)
+            case .juggle?:
+                OnionJuggleGame { open(nil) }.transition(.opacity)
+            case .maze?:
+                TiltMazeGame { open(nil) }.transition(.opacity)
+            case .spinner?:
+                SpitSpinnerGame { open(nil) }.transition(.opacity)
+            case .drop?:
+                DonerDropGame { open(nil) }.transition(.opacity)
             }
         }
         .overlay { EventOverlay() }
@@ -227,19 +238,19 @@ struct FunView: View {
                 Text("games").font(.system(size: 15, weight: .light, design: .serif)).italic().foregroundStyle(.secondary)
                     .padding(.top, 8)
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
-                    GameTile { open(.number) } content: {
+                    GameTile("123") { open(.number) } content: {
                         Text("123").font(.system(size: 30, weight: .bold, design: .rounded))
                     }
-                    GameTile { open(.blackjack) } content: {
+                    GameTile("Blackjack") { open(.blackjack) } content: {
                         ZStack {
                             MiniCard(label: "K", suit: "♥").rotationEffect(.degrees(-12)).offset(x: -10)
                             MiniCard(label: "A", suit: "♠").rotationEffect(.degrees(10)).offset(x: 10)
                         }
                     }
-                    GameTile { open(.coin) } content: {
+                    GameTile("Coin flip") { open(.coin) } content: {
                         CoinFace(heads: false, size: 62)
                     }
-                    GameTile { open(.eightBall) } content: {
+                    GameTile("8-ball") { open(.eightBall) } content: {
                         ZStack {
                             Circle().fill(Color.white.opacity(0.18))
                                 .overlay(Circle().strokeBorder(Color.white.opacity(0.4), lineWidth: 1))
@@ -250,17 +261,17 @@ struct FunView: View {
                         }
                         .frame(width: 62, height: 62)
                     }
-                    GameTile { open(.roulette) } content: {
+                    GameTile("Roulette") { open(.roulette) } content: {
                         RouletteWheel(size: 68)
                     }
-                    GameTile { open(.russian) } content: {
+                    GameTile("Russian roulette") { open(.russian) } content: {
                         // Apple's 🔫 points left; mirrored so it points right
                         Text("🔫").font(.system(size: 50)).scaleEffect(x: -1, y: 1)
                     }
-                    GameTile { open(.slots) } content: {
+                    GameTile("Slots") { open(.slots) } content: {
                         Text("🎰").font(.system(size: 50))
                     }
-                    GameTile { open(.mirror) } content: {
+                    GameTile("Magic mirror") { open(.mirror) } content: {
                         UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 5,
                                                bottomTrailingRadius: 5, topTrailingRadius: 20, style: .continuous)
                             .fill(LinearGradient(colors: [Color(red: 0.2, green: 0.25, blue: 0.33), Color(red: 0.06, green: 0.07, blue: 0.12)],
@@ -273,13 +284,13 @@ struct FunView: View {
                             )
                             .frame(width: 40, height: 66)
                     }
-                    GameTile { open(.guess) } content: {
+                    GameTile("Guess the song") { open(.guess) } content: {
                         ZStack {
                             Text("🎵").font(.system(size: 40)).offset(x: -8, y: 4)
                             Text("?").font(.system(size: 34, weight: .black, design: .rounded)).offset(x: 20, y: -14)
                         }
                     }
-                    GameTile { open(.flappy) } content: {
+                    GameTile("Flappy") { open(.flappy) } content: {
                         ZStack {
                             Canvas { ctx, size in
                                 DonerSpit.draw(in: &ctx, rect: CGRect(x: size.width - 30, y: -10, width: 26, height: 34), plateAtBottom: true)
@@ -290,10 +301,10 @@ struct FunView: View {
                         .frame(width: 84, height: 84)
                         .clipped()
                     }
-                    GameTile { open(.double) } content: {
+                    GameTile("Double or nothing") { open(.double) } content: {
                         Text("2x/🖕").font(.system(size: 22, weight: .black, design: .rounded))
                     }
-                    GameTile { open(.ticTacToe) } content: {
+                    GameTile("Tic-tac-toe") { open(.ticTacToe) } content: {
                         VStack(spacing: 1) {
                             HStack(spacing: 1) { mini("♿"); mini(""); mini("🥙") }
                             HStack(spacing: 1) { mini(""); mini("♿"); mini("") }
@@ -301,7 +312,7 @@ struct FunView: View {
                         }
                         .background(Color.primary.opacity(0.35))
                     }
-                    GameTile { open(.doner) } content: {
+                    GameTile("Döner clicker") { open(.doner) } content: {
                         ZStack {
                             Text("🥙").font(.system(size: 50))
                             Text("+1")
@@ -310,7 +321,7 @@ struct FunView: View {
                                 .offset(x: 26, y: -26)
                         }
                     }
-                    GameTile { open(.snake) } content: {
+                    GameTile("Snake") { open(.snake) } content: {
                         HStack(spacing: 2) {
                             ForEach(0..<2, id: \.self) { _ in
                                 RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.16, green: 0.42, blue: 0.86)).frame(width: 14, height: 14)
@@ -319,23 +330,23 @@ struct FunView: View {
                             Text("🥙").font(.system(size: 18)).padding(.leading, 4)
                         }
                     }
-                    GameTile { open(.fortune) } content: {
+                    GameTile("Fortune cookie") { open(.fortune) } content: {
                         Text("🥠").font(.system(size: 50))
                     }
-                    GameTile { open(.mines) } content: {
+                    GameTile("Mines") { open(.mines) } content: {
                         VStack(spacing: 2) {
                             HStack(spacing: 2) { Text("🥙"); Text("💣") }
                             HStack(spacing: 2) { Text("💣"); Text("🥙") }
                         }
                         .font(.system(size: 26))
                     }
-                    GameTile { open(.crash) } content: {
+                    GameTile("Crash") { open(.crash) } content: {
                         ZStack {
                             Text("📈").font(.system(size: 44)).opacity(0.5)
                             Text("🚀").font(.system(size: 34)).offset(x: 18, y: -18)
                         }
                     }
-                    GameTile { open(.stack) } content: {
+                    GameTile("Döner stack") { open(.stack) } content: {
                         VStack(spacing: 2) {
                             RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.9, green: 0.25, blue: 0.2)).frame(width: 44, height: 10)
                             RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.35, green: 0.75, blue: 0.3)).frame(width: 52, height: 10).offset(x: 4)
@@ -344,6 +355,7 @@ struct FunView: View {
                         }
                     }
                     newTiles
+                    v74Tiles
                 }
                 .frame(maxWidth: .infinity)
                 SecretKey(spot: .hub)
@@ -358,7 +370,7 @@ struct FunView: View {
 
     /// The v7.3 games, kept in their own builder so the hub type-checks quickly.
     @ViewBuilder private var newTiles: some View {
-        GameTile { open(.hilo) } content: {
+        GameTile("Hi-Lo") { open(.hilo) } content: {
             ZStack {
                 MiniCard(label: "7", suit: "♦")
                 VStack(spacing: 30) {
@@ -369,7 +381,7 @@ struct FunView: View {
                 .offset(x: 30)
             }
         }
-        GameTile { open(.tower) } content: {
+        GameTile("Onion tower") { open(.tower) } content: {
             VStack(spacing: 3) {
                 ForEach(0..<4, id: \.self) { row in
                     HStack(spacing: 3) {
@@ -383,13 +395,13 @@ struct FunView: View {
                 }
             }
         }
-        GameTile { open(.limbo) } content: {
+        GameTile("Limbo") { open(.limbo) } content: {
             Text("×2.00").font(.system(size: 26, weight: .black, design: .rounded)).foregroundStyle(.green)
         }
-        GameTile { open(.dice) } content: {
+        GameTile("Dice") { open(.dice) } content: {
             Text("🎲").font(.system(size: 50))
         }
-        GameTile { open(.plinko) } content: {
+        GameTile("Plinko") { open(.plinko) } content: {
             VStack(spacing: 5) {
                 ForEach(1..<5, id: \.self) { n in
                     HStack(spacing: 9) {
@@ -401,14 +413,14 @@ struct FunView: View {
                 Circle().fill(Color(red: 1, green: 0.82, blue: 0.3)).frame(width: 11, height: 11).offset(x: 5, y: -12)
             }
         }
-        GameTile { open(.poker) } content: {
+        GameTile("Video poker") { open(.poker) } content: {
             ZStack {
                 MiniCard(label: "J", suit: "♠").rotationEffect(.degrees(-14)).offset(x: -14)
                 MiniCard(label: "Q", suit: "♥").rotationEffect(.degrees(0))
                 MiniCard(label: "K", suit: "♠").rotationEffect(.degrees(14)).offset(x: 14)
             }
         }
-        GameTile { open(.shell) } content: {
+        GameTile("Shell game") { open(.shell) } content: {
             HStack(spacing: 3) {
                 ForEach(0..<3, id: \.self) { _ in
                     CupShape().fill(Color(red: 0.8, green: 0.18, blue: 0.18)).frame(width: 24, height: 30)
@@ -416,56 +428,111 @@ struct FunView: View {
             }
             .overlay(alignment: .bottom) { Text("🥙").font(.system(size: 14)).offset(y: 16) }
         }
-        GameTile { open(.potato) } content: {
+        GameTile("Hot potato") { open(.potato) } content: {
             ZStack {
                 Text("🧅").font(.system(size: 46))
                 Text("🔥").font(.system(size: 24)).offset(y: -26)
             }
         }
-        GameTile { open(.wheel) } content: {
+        GameTile("Wheel") { open(.wheel) } content: {
             MultiplierWheel(size: 70, labels: false)
         }
-        GameTile { open(.pusher) } content: {
+        GameTile("Coin pusher") { open(.pusher) } content: {
             ZStack {
                 CoinIcon(size: 30).offset(x: -13, y: 9)
                 CoinIcon(size: 30).offset(x: 13, y: 9)
                 CoinIcon(size: 30).offset(y: -11)
             }
         }
-        GameTile { open(.rush) } content: {
+        GameTile("Döner rush") { open(.rush) } content: {
             ZStack {
                 Text("🧑‍🍳").font(.system(size: 42)).offset(x: -10, y: -4)
                 Text("🥙").font(.system(size: 26)).offset(x: 20, y: 18)
             }
         }
-        GameTile { open(.slicer) } content: {
+        GameTile("Meat slicer") { open(.slicer) } content: {
             ZStack {
                 Text("🍖").font(.system(size: 42)).offset(x: -10, y: 6)
                 Text("🔪").font(.system(size: 30)).offset(x: 20, y: -16)
             }
         }
-        GameTile { open(.roller) } content: {
+        GameTile("Endless roller") { open(.roller) } content: {
             HStack(spacing: 0) {
                 Text("💨").font(.system(size: 20))
                 Text("♿").font(.system(size: 40))
                 Text("🧅").font(.system(size: 18)).offset(y: 10)
             }
         }
-        GameTile { open(.memory) } content: {
+        GameTile("Cover memory") { open(.memory) } content: {
             VStack(spacing: 4) {
                 HStack(spacing: 4) { memoryMini("?"); memoryMini("🥙") }
                 HStack(spacing: 4) { memoryMini("🥙"); memoryMini("?") }
             }
         }
-        GameTile { open(.lockpick) } content: {
+        GameTile("Lock picker") { open(.lockpick) } content: {
             Text("🔐").font(.system(size: 50))
         }
-        GameTile { open(.hoops) } content: {
+        GameTile("Basketball") { open(.hoops) } content: {
             ZStack {
                 Ellipse().stroke(Color(red: 1, green: 0.45, blue: 0.1), lineWidth: 3).frame(width: 44, height: 10).offset(y: -14)
                 Text("🏀").font(.system(size: 36)).offset(x: 8, y: 12)
             }
         }
+    }
+
+    /// The v7.4 games.
+    @ViewBuilder private var v74Tiles: some View {
+        GameTile("Sauce aim") { open(.sauce) } content: {
+            ZStack {
+                Capsule().fill(Color(red: 0.93, green: 0.78, blue: 0.5)).frame(width: 70, height: 30).offset(y: 14)
+                Path { p in
+                    p.move(to: CGPoint(x: 4, y: 16))
+                    p.addCurve(to: CGPoint(x: 62, y: 14), control1: CGPoint(x: 22, y: 2), control2: CGPoint(x: 42, y: 28))
+                }
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .frame(width: 66, height: 30)
+                .offset(y: 14)
+                Text("🧴").font(.system(size: 30)).offset(x: -18, y: -20)
+            }
+        }
+        GameTile("Onion juggling") { open(.juggle) } content: {
+            ZStack {
+                Text("🧅").font(.system(size: 30)).offset(x: -18, y: 10)
+                Text("🧅").font(.system(size: 30)).offset(x: 18, y: -14)
+                Text("🧅").font(.system(size: 22)).offset(x: 4, y: -30).opacity(0.8)
+            }
+        }
+        GameTile("Tilt maze") { open(.maze) } content: {
+            ZStack {
+                Path { p in
+                    p.addRect(CGRect(x: 0, y: 0, width: 60, height: 60))
+                    p.move(to: CGPoint(x: 20, y: 0)); p.addLine(to: CGPoint(x: 20, y: 40))
+                    p.move(to: CGPoint(x: 40, y: 20)); p.addLine(to: CGPoint(x: 40, y: 60))
+                }
+                .stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .frame(width: 60, height: 60)
+                Text("♿").font(.system(size: 14)).offset(x: -20, y: -20)
+                Text("🥙").font(.system(size: 14)).offset(x: 20, y: 20)
+            }
+        }
+        GameTile("Spit spinner") { open(.spinner) } content: {
+            ZStack {
+                Text("🍢").font(.system(size: 44)).rotationEffect(.degrees(-45))
+                Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 16, weight: .bold)).offset(x: 24, y: -24)
+            }
+        }
+        GameTile("Döner drop") { open(.drop) } content: {
+            VStack(spacing: 2) {
+                HStack(spacing: 2) { dropMini(2); dropMini(2); dropMini(2); Color.clear.frame(width: 12, height: 12) }
+                HStack(spacing: 2) { Color.clear.frame(width: 12, height: 12); dropMini(2); Color.clear.frame(width: 12, height: 12); dropMini(6) }
+                HStack(spacing: 2) { dropMini(0); dropMini(3); dropMini(3); dropMini(6) }
+                HStack(spacing: 2) { dropMini(0); dropMini(4); dropMini(4); dropMini(6) }
+            }
+        }
+    }
+
+    private func dropMini(_ kind: Int) -> some View {
+        RoundedRectangle(cornerRadius: 2).fill(DropModel.colors[kind]).frame(width: 12, height: 12)
     }
 }
 
@@ -483,16 +550,37 @@ struct BackArrow: View {
 }
 
 private struct GameTile<Content: View>: View {
+    let title: String?
     let action: () -> Void
-    @ViewBuilder let content: () -> Content
-    @State private var pressed = false
+    let content: () -> Content
+    /// Colour of the small game titles (Settings › Games screen). Hex, default white.
+    @AppStorage("games.titleColor") private var titleHex = "FFFFFF"
+
+    init(_ title: String? = nil, action: @escaping () -> Void, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.action = action
+        self.content = content
+    }
 
     var body: some View {
         Button(action: action) {
-            content()
-                .frame(width: 100, height: 100)
-                .themedSurface(cornerRadius: 24)
-                .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            VStack(spacing: 6) {
+                content()
+                    .frame(width: 100, height: 100)
+                    .themedSurface(cornerRadius: 24)
+                if let title {
+                    // same look as the "have fun!!!" intro: light serif italic
+                    Text(title.lowercased())
+                        .font(.system(size: 14, weight: .light, design: .serif))
+                        .italic()
+                        .tracking(0.3)
+                        .foregroundStyle(Color(hex: titleHex) ?? .white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: 104)
+                }
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(PlopButtonStyle())
     }
