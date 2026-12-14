@@ -51,7 +51,7 @@ targets:
         HEADER_SEARCH_PATHS: ["$(SRCROOT)/Vendor/ORTObjC/include", "$(SRCROOT)/Vendor/ORTObjC", "$(ORT_HEADERS)"]
         CLANG_CXX_LANGUAGE_STANDARD: gnu++20
         CLANG_ENABLE_OBJC_ARC: "YES"
-        OTHER_LDFLAGS: ["-lc++"]
+        OTHER_LDFLAGS: ["-lc++", "-lz", "-lsqlite3"]
         UPDATE_BASE_URL: ""
   LiveActivity:
     type: app-extension
