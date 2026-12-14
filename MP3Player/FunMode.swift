@@ -7,11 +7,13 @@ struct FunView: View {
     enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe, doner, snake, fortune, wallet, shop, profile, pet, boss, diary, mines, crash, stack, stocks, bank, lottery, secret, estate, crypto, rival, trophies, heist,
                 hilo, tower, limbo, dice, plinko, poker, shell, potato, wheel, pusher,
                 rush, slicer, roller, memory, lockpick, hoops,
-                sauce, juggle, maze, spinner, drop }
+                sauce, juggle, maze, spinner, drop,
+                quests, vip }
     @State private var game: Game?
     @State private var shopStart = ShopCategory.pet
     @State private var shopReturn: Game?
     @ObservedObject private var eco = Economy.shared
+    @ObservedObject private var quests = Quests.shared
 
     private let columns = Array(repeating: GridItem(.fixed(100), spacing: 18), count: 3)
 
@@ -128,6 +130,10 @@ struct FunView: View {
                 SpitSpinnerGame { open(nil) }.transition(.opacity)
             case .drop?:
                 DonerDropGame { open(nil) }.transition(.opacity)
+            case .quests?:
+                QuestsView { open(nil) }.transition(.opacity)
+            case .vip?:
+                VIPView { open(nil) }.transition(.opacity)
             }
         }
         .overlay { EventOverlay() }
@@ -221,6 +227,8 @@ struct FunView: View {
                         }
                     }
                     appTile("🛍️", "Shop") { openShop(.pet, from: nil) }
+                    appTile("🎯", "Missions", badge: quests.anyClaimable) { open(.quests) }
+                    appTile(quests.tier.emoji, "VIP") { open(.vip) }
                     appTile("⭐", "Level \(eco.level)") { open(.profile) }
                     appTile("🦊", PetStore.shared.p.name, badge: PetStore.shared.mood < 30 || PetStore.shared.p.ranAway) { open(.pet) }
                     appTile("🧅", "Boss") { open(.boss) }

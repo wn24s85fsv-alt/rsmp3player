@@ -102,6 +102,9 @@ CI details:
   intro. The colour is `@AppStorage("games.titleColor")` (hex, default white), set in Settings › Games titles.
   Tiles of games that pay coins show a small `CoinIcon` after the title; pass `coins: false` for games that don't
   (123, 8-ball, magic mirror, tic-tac-toe, Döner clicker).
+- **Quests.swift:** Missions (3 a day), daily/weekly/monthly challenge and the casino VIP card (tiers by lifetime coins
+  bet, cashback on net gambling losses, daily gift). Own store `quests.json`. Economy reports into it from `earn`
+  (.games only), `bet`, `payout`, `played`, `count` and `listened`. New trackable things go in `QuestMetric`.
 - **Coins:** every coin in the app is the golden ♿ coin (`CoinIcon` / `CoinFace`). Never use the 🪙 emoji or an SF
   coin symbol. In a Canvas or plain text use `CoinGlyph.image(size)` / `CoinGlyph.text(string)`.
 - **Canvas gotcha:** a nested func inside a `Canvas` closure is nonisolated. Copy `@MainActor` model values into

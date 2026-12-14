@@ -13,6 +13,11 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.5", date: "Dec 14, 2026",
+            new: ["Missions (games screen): 3 small missions every day, plus a daily, a weekly and a monthly challenge with big rewards (1,500 / 10,000 / 50,000 coins)",
+                  "Casino VIP card: every coin you bet moves you up from Bronze to Silver, Gold, Platinum and Diamond. Higher tiers give more cashback on your losses (up to 10 %) and a daily gift (up to 2,000 coins)",
+                  "A red dot on Missions when something is ready to claim",
+                  "New achievement: Mission maniac"]),
         ChangelogEntry(version: "7.4.2", date: "Dec 14, 2026",
             new: [],
             changed: ["Döner drop: 100 coins for every line you clear (a 4-line clear is 400), shown right as you clear them"]),

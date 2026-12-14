@@ -365,7 +365,8 @@ enum AppAchievements {
             ("memoryPerfect", 1, "Photographic memory", "Clear cover memory in 8 moves.", "🧠", 800),
             ("safesCracked", 10, "Safecracker", "Crack 10 safes in the lock picker.", "🔐", 600),
             ("hoopStreak", 10, "On fire", "Score 10 baskets in a row.", "🏀", 600),
-            ("dropLines", 100, "Line chef", "Clear 100 lines in Döner drop.", "🧱", 600)
+            ("dropLines", 100, "Line chef", "Clear 100 lines in Döner drop.", "🧱", 600),
+            ("questsDone", 50, "Mission maniac", "Finish 50 missions or challenges.", "🎯", 2000)
         ]
         for c in counters {
             list.append(.init(id: "cnt.\(c.0).\(Int(c.1))", name: c.2, desc: c.3, emoji: c.4, reward: c.5,
@@ -532,6 +533,7 @@ final class Economy: ObservableObject {
         guard amount > 0 else { return }
         s.balance += amount
         record(amount, category, note)
+        if category == .games { Quests.shared.skillCoins(amount) }
         checkAchievements()
         save()
     }
@@ -568,6 +570,7 @@ final class Economy: ObservableObject {
     /// Takes the stake for a gambling round. False if you can't afford it.
     func bet(_ amount: Int, game: String) -> Bool {
         guard spend(amount, .gambling, "\(game) bet") else { return false }
+        Quests.shared.betPlaced(amount, game: game)
         count("bets")
         count("gamesPlayed")
         addXP(2 + min(20, amount / 100), "Gambling")
@@ -582,6 +585,7 @@ final class Economy: ObservableObject {
             s.luckyWins -= 1
         }
         if total > 0 { earn(total, .gambling, total > bet ? "\(game) win" : "\(game) refund") }
+        Quests.shared.paidOut(total, bet: bet)
         let profit = total - bet
         if profit > 0 {
             count("betWins")
@@ -622,6 +626,7 @@ final class Economy: ObservableObject {
 
     /// One round of any game played.
     func played(_ game: String, won: Bool = false) {
+        Quests.shared.round(game)
         count("gamesPlayed")
         addXP(won ? 15 : 5, "Games")
     }
@@ -630,6 +635,7 @@ final class Economy: ObservableObject {
 
     func count(_ key: String, by amount: Double = 1) {
         s.counters[key, default: 0] += amount
+        Quests.shared.counter(key, amount)
         checkAchievements()
         save()
     }
@@ -688,6 +694,7 @@ final class Economy: ObservableObject {
         s.balance += coins
         record(coins, .listening, "Listening to music")
         s.counters["minutes", default: 0] += Double(minutes)
+        Quests.shared.listenedMinutes(minutes)
         addXP(minutes * 2, "Listening")
     }
 
