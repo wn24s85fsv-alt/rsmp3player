@@ -897,7 +897,8 @@ final class DropModel: NSObject, ObservableObject {
     private var last: CFTimeInterval = 0
     private var flashTask: Task<Void, Never>?
 
-    var coins: Int { lines * 5 + score / 1000 }
+    /// 100 coins for every line cleared: a single = 100, a 4-line clear = 400.
+    var coins: Int { lines * 100 }
 
     /// Seconds per row at the current level.
     private var gravity: Double { pow(max(0.05, 0.8 - Double(level - 1) * 0.007), Double(level - 1)) }
@@ -1145,7 +1146,11 @@ final class DropModel: NSObject, ObservableObject {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         }
         score += points * level
-        if let label { show(label) }
+        if n > 0 {
+            show((label.map { $0 + "  " } ?? "") + "+\(n * 100) ♿")
+        } else if let label {
+            show(label)
+        }
         holdUsed = false
         spawn(nil)
     }

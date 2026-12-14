@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.4.2", date: "Dec 14, 2026",
+            new: [],
+            changed: ["Döner drop: 100 coins for every line you clear (a 4-line clear is 400), shown right as you clear them"]),
         ChangelogEntry(version: "7.4.1", date: "Dec 14, 2026",
             new: ["Games that pay ♿ coins now show a little coin next to their title"],
             changed: ["Flappy: 100 coins per pipe (was 10)",
