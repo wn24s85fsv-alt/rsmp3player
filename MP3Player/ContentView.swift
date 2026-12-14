@@ -32,6 +32,17 @@ struct ContentView: View {
                     MiniPlayer { showPlayer = true }
                 }
             }
+            // Swipe right on the home screen opens Settings (shaking still works too)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 25)
+                    .onEnded { g in
+                        guard path.isEmpty,
+                              g.translation.width > 90,
+                              abs(g.translation.height) < g.translation.width * 0.6 else { return }
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        openSettings()
+                    }
+            )
             .blur(radius: showWelcome ? 24 : knockoutBlur)
             .opacity(showFun ? 0 : 1)
             .allowsHitTesting(!showWelcome && !showFun && !funIntro)
@@ -87,7 +98,7 @@ struct ContentView: View {
         showStats = true
     }
 
-    /// Settings are only reachable by shaking the iPhone.
+    /// Settings open by shaking the iPhone or swiping right on the home screen.
     private func openSettings() {
         // Settings are switched off inside the games screen (the 8-ball uses the shake)
         guard !showWelcome, !showSettings, !showStats, !showFun, !funIntro, !showWrapped else { return }

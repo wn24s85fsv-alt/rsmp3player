@@ -132,6 +132,29 @@ struct EqualizerView: View {
                     .padding(16)
                     .themedSurface(cornerRadius: 20)
 
+                // EQ per playlist: own screen so every playlist can be reached
+                NavigationLink {
+                    PlaylistEQView()
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "rectangle.stack")
+                            .frame(width: 24)
+                        Text("Per playlist").font(.body.weight(.semibold))
+                        Spacer()
+                        Text(eq.playlistPresets.isEmpty ? "Off" : "\(eq.playlistPresets.count) set")
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(16)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .themedSurface(cornerRadius: 20)
+                .opacity(eq.enabled ? 1 : 0.4)
+                .disabled(!eq.enabled)
+
                 if let override = eq.playlistOverride, let playlist = eq.activePlaylist, eq.enabled {
                     HStack(spacing: 10) {
                         Image(systemName: "rectangle.stack")
@@ -208,47 +231,57 @@ struct EqualizerView: View {
                 .opacity(eq.enabled ? 1 : 0.4)
                 .disabled(!eq.enabled)
 
-                // EQ per playlist
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Per playlist").font(.headline)
-                    Text("Pick a preset for a playlist and it switches on by itself whenever that playlist plays.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    ForEach(player.playlists) { playlist in
-                        HStack(spacing: 12) {
-                            ArtworkView(image: playlist.cover, cornerRadius: 8)
-                                .frame(width: 38, height: 38)
-                            Text(playlist.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                            Spacer()
-                            Menu {
-                                Button("Default") { eq.setPreset(nil, forPlaylist: playlist.name) }
-                                ForEach(EqualizerStore.presets) { preset in
-                                    Button(preset.name) { eq.setPreset(preset.name, forPlaylist: playlist.name) }
-                                }
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Text(eq.playlistPresets[playlist.name] ?? "Default")
-                                    Image(systemName: "chevron.up.chevron.down").font(.caption2)
-                                }
-                                .font(.subheadline)
-                                .foregroundStyle(eq.playlistPresets[playlist.name] == nil ? Color.secondary : Color.primary)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(Color.white.opacity(0.08), in: Capsule())
-                            }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-                .themedSurface(cornerRadius: 20)
-                .opacity(eq.enabled ? 1 : 0.4)
-                .disabled(!eq.enabled)
             }
             .padding(16)
         }
         .background(ThemeBackground())
         .navigationTitle("Equalizer")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+    }
+}
+
+/// Every playlist with its own EQ preset. A plain List, so it always scrolls,
+/// no matter how many playlists there are.
+struct PlaylistEQView: View {
+    @EnvironmentObject private var eq: EqualizerStore
+    @EnvironmentObject private var player: Player
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(player.playlists) { playlist in
+                    HStack(spacing: 12) {
+                        ArtworkView(image: playlist.cover, cornerRadius: 8)
+                            .frame(width: 42, height: 42)
+                        Text(playlist.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Spacer()
+                        Menu {
+                            Button("Default") { eq.setPreset(nil, forPlaylist: playlist.name) }
+                            ForEach(EqualizerStore.presets) { preset in
+                                Button(preset.name) { eq.setPreset(preset.name, forPlaylist: playlist.name) }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(eq.playlistPresets[playlist.name] ?? "Default")
+                                Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                            }
+                            .font(.subheadline)
+                            .foregroundStyle(eq.playlistPresets[playlist.name] == nil ? Color.secondary : Color.primary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Color.white.opacity(0.08), in: Capsule())
+                        }
+                    }
+                    .listRowBackground(Color.white.opacity(0.06))
+                }
+            } footer: {
+                Text("Pick a preset for a playlist and it switches on by itself whenever that playlist plays.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(ThemeBackground())
+        .navigationTitle("Per playlist")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
     }

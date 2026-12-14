@@ -13,6 +13,10 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "6.3", date: "Dec 14, 2026",
+            new: ["Swipe right on the home screen to open Settings (shaking still works)"],
+            changed: ["EQ per playlist has its own screen (Equalizer › Per playlist)"],
+            fixed: ["You couldn't scroll to every playlist in EQ per playlist"]),
         ChangelogEntry(version: "6.2", date: "Dec 14, 2026",
             new: [],
             changed: ["Formatter: \"Artist & album to all songs\" now copies only artist and album; titles and covers stay per song",
