@@ -387,6 +387,18 @@ final class Economy: ObservableObject {
             s.items = ["food.doner": 3, "food.apple": 2]
         }
         refundRemovedItems()
+        freshStartOnce()
+    }
+
+    /// One-time wipe of the wallet, history, level, items and achievements.
+    private func freshStartOnce() {
+        let key = "economy.freshStart.1"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        s = Saved()
+        s.history = [CoinTransaction(date: Date(), amount: 500, category: .bonus, note: "Welcome gift")]
+        s.items = ["food.doner": 3, "food.apple": 2]
+        save()
     }
 
     /// Clicker skins and Frenzy cans were removed from the shop: give the coins back.
