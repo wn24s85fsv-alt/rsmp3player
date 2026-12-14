@@ -2,13 +2,16 @@ import SwiftUI
 import AVKit
 import UIKit
 
-/// The app is portrait-only, except while a video is open.
+/// iPhone: portrait-only, except while a video is open.
+/// iPad: any orientation, except while a video is open (then landscape).
 final class AppDelegate: NSObject, UIApplicationDelegate {
     static var orientationLock: UIInterfaceOrientationMask = .portrait
+    static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     func application(_ application: UIApplication,
                      supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        Self.orientationLock
+        if Self.isPad && Self.orientationLock == .portrait { return .all }
+        return Self.orientationLock
     }
 }
 
@@ -52,7 +55,7 @@ final class LandscapePlayerController: AVPlayerViewController {
         super.viewWillDisappear(animated)
         if isBeingDismissed {
             player?.pause()
-            Orientation.set(.portrait, rotateTo: .portrait)
+            Orientation.set(.portrait, rotateTo: AppDelegate.isPad ? .all : .portrait)
         }
     }
 }

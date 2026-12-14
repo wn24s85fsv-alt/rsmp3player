@@ -120,7 +120,8 @@ struct HomeView: View {
     let onWrapped: () -> Void
     let onOpen: (Playlist) -> Void
 
-    private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
+    // 2 columns on iPhone, more on the wider iPad screen
+    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 280), spacing: 16)]
 
     var body: some View {
         GeometryReader { geo in

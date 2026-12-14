@@ -187,6 +187,8 @@ struct PlayerView: View {
         .padding(.horizontal, 26)
         .padding(.top, 12)
         .padding(.bottom, 20)
+        .frame(maxWidth: 620)
+        .frame(maxWidth: .infinity)
         .background(ThemeBackground(artwork: player.artwork))
         .presentationDragIndicator(.visible)
         .onChange(of: player.lyrics == nil) { _, noLyrics in

@@ -13,6 +13,10 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "6.4", date: "Dec 14, 2026",
+            new: ["Real iPad app: fills the whole screen and turns with the iPad"],
+            changed: ["Home shows more playlist covers per row on bigger screens",
+                      "Player controls keep a comfortable width on iPad"]),
         ChangelogEntry(version: "6.3", date: "Dec 14, 2026",
             new: ["Swipe right on the home screen to open Settings (shaking still works)"],
             changed: ["EQ per playlist has its own screen (Equalizer › Per playlist)"],
