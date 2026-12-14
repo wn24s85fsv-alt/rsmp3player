@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "6.5.1", date: "Dec 14, 2026",
+            new: [],
+            fixed: ["Pulling the home screen down now reliably opens search"]),
         ChangelogEntry(version: "6.5", date: "Dec 14, 2026",
             new: ["Search: pull the home screen down to find any song, artist or playlist",
                   "Color from cover: Liquid Glass takes the colour of the song that's playing (Themes › Glass color)",

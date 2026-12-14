@@ -169,16 +169,21 @@ struct HomeView: View {
             }
             .coordinateSpace(name: "homeScroll")
             .scrollBounceBehavior(.always)
+            .modifier(PullDownDetector(onPull: handlePull))
             .onPreferenceChange(PullOffsetKey.self) { y in
-                // pull down past ~80 pt → search; re-arm once it springs back
-                if y > 80, pullArmed {
-                    pullArmed = false
-                    onSearch()
-                } else if y < 8 {
-                    pullArmed = true
-                }
+                // iOS 17 only; iOS 18+ uses the scroll view's own offset above
+                if #unavailable(iOS 18.0) { handlePull(y) }
             }
         }
+        // Backup: a clear downward swipe anywhere on the home screen
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30)
+                .onEnded { g in
+                    guard g.translation.height > 110,
+                          abs(g.translation.width) < g.translation.height * 0.6 else { return }
+                    onSearch()
+                }
+        )
         .contentShape(Rectangle())
         .overlay(alignment: .topTrailing) {
             // RSMP3 Wrapped
@@ -189,6 +194,35 @@ struct HomeView: View {
         .simultaneousGesture(TapGesture(count: 3).onEnded { onTripleTap() })
         .background(ThemeBackground())
         .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+extension HomeView {
+    /// Pull down past ~70 pt → search; re-arm once it springs back.
+    func handlePull(_ y: CGFloat) {
+        if y > 70, pullArmed {
+            pullArmed = false
+            onSearch()
+        } else if y < 8 {
+            pullArmed = true
+        }
+    }
+}
+
+/// iOS 18+: read the overscroll straight from the scroll view (the most reliable way).
+private struct PullDownDetector: ViewModifier {
+    let onPull: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { geo in
+                -(geo.contentOffset.y + geo.contentInsets.top)
+            } action: { _, pulled in
+                onPull(pulled)
+            }
+        } else {
+            content
+        }
     }
 }
 
