@@ -1147,6 +1147,9 @@ final class DropModel: NSObject, ObservableObject {
         }
         score += points * level
         if n > 0 {
+            // paid right away, so leaving mid-game never loses coins
+            Economy.shared.earn(n * 100, .games, "Döner drop (\(n) line\(n == 1 ? "" : "s"))")
+            Economy.shared.count("dropLines", by: Double(n))
             show((label.map { $0 + "  " } ?? "") + "+\(n * 100) ♿")
         } else if let label {
             show(label)
@@ -1245,8 +1248,7 @@ struct DonerDropGame: View {
         .onDisappear { model.stop() }
         .onChange(of: model.state) { _, state in
             guard state == .over else { return }
-            if model.coins > 0 { Economy.shared.earn(model.coins, .games, "Döner drop (\(model.lines) lines)") }
-            Economy.shared.count("dropLines", by: Double(model.lines))
+            // the coins were already paid line by line
             Economy.shared.played("Döner drop", won: model.lines >= 40)
             best = max(best, model.score)
         }

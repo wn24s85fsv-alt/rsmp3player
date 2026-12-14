@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.6.1", date: "Dec 14, 2026",
+            new: [],
+            fixed: ["Döner drop now pays the 100 coins the moment you clear a line. Before, leaving with the back arrow lost them"]),
         ChangelogEntry(version: "7.6", date: "Dec 14, 2026",
             new: ["6 new casino games: Döner derby (horse race), Pachinko with a tulip jackpot screen, Craps, Street crossing (cash out before you get run over), Giant slots (a huge machine with a real lever) and Multi slots (3 to 5 machines at once)",
                   "5 new skill games: Onion invaders, Döner catch (100 coins per ingredient), Perfect pour, Döner 2048 and Döner jumper",
