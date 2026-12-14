@@ -4,7 +4,7 @@ import SwiftUI
 struct FunView: View {
     let onBack: () -> Void
 
-    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe, doner, snake, fortune, wallet, shop, profile, pet, boss, diary }
+    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe, doner, snake, fortune, wallet, shop, profile, pet, boss, diary, mines, crash, stack, stocks, bank, lottery, secret }
     @State private var game: Game?
     @State private var shopStart = ShopCategory.pet
     @State private var shopReturn: Game?
@@ -59,9 +59,26 @@ struct FunView: View {
                 BossLobbyView(onBack: { open(nil) }, onShop: { openShop(.boss, from: .boss) }).transition(.opacity)
             case .diary?:
                 DiaryView { open(nil) }.transition(.opacity)
+            case .mines?:
+                MinesGame { open(nil) }.transition(.opacity)
+            case .crash?:
+                CrashGame { open(nil) }.transition(.opacity)
+            case .stack?:
+                DonerStackGame { open(nil) }.transition(.opacity)
+            case .stocks?:
+                StocksView { open(nil) }.transition(.opacity)
+            case .bank?:
+                BankView { open(nil) }.transition(.opacity)
+            case .lottery?:
+                LotteryView { open(nil) }.transition(.opacity)
+            case .secret?:
+                SecretShopView { open(nil) }.transition(.opacity)
             }
         }
         .overlay { EconomyOverlay() }
+        .overlay(alignment: .top) { FinanceNotice() }
+        .onReceive(NotificationCenter.default.publisher(for: .openSecretShop)) { _ in open(.secret) }
+        .onAppear { FinanceStore.shared.update() }
     }
 
     private func openShop(_ category: ShopCategory, from: Game?) {
@@ -134,6 +151,9 @@ struct FunView: View {
                     appTile("🦊", PetStore.shared.p.name, badge: PetStore.shared.mood < 30 || PetStore.shared.p.ranAway) { open(.pet) }
                     appTile("🧅", "Boss") { open(.boss) }
                     appTile("📔", "Diary") { open(.diary) }
+                    appTile("📈", "Stocks") { open(.stocks) }
+                    appTile("🏦", "Bank") { open(.bank) }
+                    appTile("🎟️", "Lotto") { open(.lottery) }
                 }
                 .frame(maxWidth: .infinity)
                 Text("games").font(.system(size: 15, weight: .light, design: .serif)).italic().foregroundStyle(.secondary)
@@ -234,9 +254,31 @@ struct FunView: View {
                     GameTile { open(.fortune) } content: {
                         Text("🥠").font(.system(size: 50))
                     }
+                    GameTile { open(.mines) } content: {
+                        VStack(spacing: 2) {
+                            HStack(spacing: 2) { Text("🥙"); Text("💣") }
+                            HStack(spacing: 2) { Text("💣"); Text("🥙") }
+                        }
+                        .font(.system(size: 26))
+                    }
+                    GameTile { open(.crash) } content: {
+                        ZStack {
+                            Text("📈").font(.system(size: 44)).opacity(0.5)
+                            Text("🚀").font(.system(size: 34)).offset(x: 18, y: -18)
+                        }
+                    }
+                    GameTile { open(.stack) } content: {
+                        VStack(spacing: 2) {
+                            RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.9, green: 0.25, blue: 0.2)).frame(width: 44, height: 10)
+                            RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.35, green: 0.75, blue: 0.3)).frame(width: 52, height: 10).offset(x: 4)
+                            RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.55, green: 0.32, blue: 0.15)).frame(width: 56, height: 10)
+                            RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.93, green: 0.78, blue: 0.5)).frame(width: 60, height: 12)
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.bottom, 30)
+                SecretKey(spot: .hub)
+                    .padding(.bottom, 30)
                 }
                 }
             }
@@ -467,5 +509,30 @@ struct HeartConfetti: View {
             }
         }
         return result
+    }
+}
+
+
+/// Dividends, matured deposits, lotto wins: shown once when you come back.
+private struct FinanceNotice: View {
+    @ObservedObject private var fin = FinanceStore.shared
+
+    var body: some View {
+        if let notice = fin.notice {
+            Text(notice)
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .themedSurface(cornerRadius: 20)
+                .padding(.top, 110)
+                .padding(.horizontal, 30)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .onTapGesture { withAnimation { fin.notice = nil } }
+                .task {
+                    try? await Task.sleep(nanoseconds: 4_500_000_000)
+                    withAnimation { fin.notice = nil }
+                }
+        }
     }
 }

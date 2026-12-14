@@ -76,6 +76,7 @@ final class BossModel: NSObject, ObservableObject {
         case "armor.shield"?: armor = 1
         case "armor.helmet"?: armor = 2
         case "armor.vest"?: armor = 3
+        case "armor.angel"?: armor = 4
         default: armor = 0
         }
         maxHearts = 3 + armor
@@ -85,6 +86,7 @@ final class BossModel: NSObject, ObservableObject {
         case "weapon.chili"?: weaponEmoji = "🌶️"; fireInterval = 0.26; damage = 11; spread = 3; laser = false
         case "weapon.ayran"?: weaponEmoji = "🥛"; fireInterval = 0.07; damage = 7; spread = 1; laser = true
         case "weapon.knife"?: weaponEmoji = "🔪"; fireInterval = 0.25; damage = 14; spread = 5; laser = false
+        case "weapon.thunder"?: weaponEmoji = "⚡"; fireInterval = 0.2; damage = 15; spread = 7; laser = false
         default: weaponEmoji = "🥙"; fireInterval = 0.22; damage = 10; spread = 1; laser = false
         }
         super.init()
@@ -396,6 +398,7 @@ struct BossLobbyView: View {
                     }
 
                     gear
+                    SecretKey(spot: .boss)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)

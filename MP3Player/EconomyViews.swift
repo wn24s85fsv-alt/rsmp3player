@@ -27,6 +27,7 @@ struct WalletView: View {
                     weekChart
                     breakdown
                     transactions
+                    SecretKey(spot: .wallet)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -43,6 +44,14 @@ struct WalletView: View {
                 .monospacedDigit()
                 .contentTransition(.numericText())
             Text("♿ coins").font(.subheadline).foregroundStyle(.secondary)
+            let fin = FinanceStore.shared
+            let worth = eco.balance + Int(fin.portfolioValue) + Int(fin.f.savings)
+                + fin.f.deposits.reduce(0) { $0 + $1.amount } - Int(fin.f.loan.rounded(.up))
+            if worth != eco.balance {
+                Text("net worth \(worth.formatted()) (stocks, savings, deposits, loans)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             HStack(spacing: 8) {
                 if eco.xpBoosted { badge("🧬 2× XP") }
                 if eco.coinBoosted { badge("🧲 2× listening coins") }
@@ -280,7 +289,7 @@ struct ShopView: View {
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(ShopCategory.allCases) { c in
+                        ForEach(ShopCategory.allCases.filter { $0 != .secret }) { c in
                             Button {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { category = c }
                             } label: {
@@ -307,7 +316,13 @@ struct ShopView: View {
                             ShopCard(item: item)
                         }
                     }
-                    .padding(.bottom, 40)
+                    Text("🗝️ Rumour has it a key is hidden today \(SecretSpot.today().hint). It moves every day.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 10)
+                    SecretKey(spot: .shop)
+                        .padding(.bottom, 40)
                 }
             }
             .padding(.horizontal, 16)
@@ -317,7 +332,7 @@ struct ShopView: View {
     }
 }
 
-private struct ShopCard: View {
+struct ShopCard: View {
     let item: ShopItem
     @ObservedObject private var eco = Economy.shared
 
@@ -427,6 +442,7 @@ struct ProfileView: View {
                     sources
                     road
                     achievements
+                    SecretKey(spot: .profile)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)

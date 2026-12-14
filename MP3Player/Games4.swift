@@ -572,8 +572,8 @@ struct FlappyGame: View {
         .onChange(of: model.state) { _, state in
             guard state == .over else { return }
             if model.score > 0 {
-                Economy.shared.earn(model.score, .games, "Flappy (\(model.score) pipes)")
-                Economy.shared.count("flappyCoins", by: Double(model.score))
+                Economy.shared.earn(model.score * 10, .games, "Flappy (\(model.score) pipes)")
+                Economy.shared.count("flappyCoins", by: Double(model.score * 10))
             }
             Economy.shared.played("Flappy", won: model.score >= 10)
         }

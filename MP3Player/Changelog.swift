@@ -13,6 +13,15 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.1", date: "Dec 14, 2026",
+            new: ["Stocks: 8 döner-themed stocks with live charts, a 30-minute forecast, dividends and a portfolio",
+                  "Bank: savings with 1 % daily interest, fixed deposits, loans and a credit score",
+                  "Lotto: daily draw at 20:00 with a growing jackpot, plus instant scratch cards",
+                  "Mines and Crash: two new gambling games",
+                  "Döner stack: stack the döner as high as you can, 10 coins per layer",
+                  "Black market: a secret shop with rare items. Its key hides somewhere new every day",
+                  "Pet evolution: Kit → Fox → Royal fox → Mystic fox → Nine-tailed kitsune"],
+            changed: ["Flappy now pays 10 coins per pipe"]),
         ChangelogEntry(version: "7.0.1", date: "Dec 14, 2026",
             new: [],
             removed: ["Döner Clicker is no longer part of the economy: no döner exchange, no XP, no clicker skins, no Frenzy in a can"]),

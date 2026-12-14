@@ -35,6 +35,21 @@ final class PetStore: ObservableObject {
     }
 
     var level: Int { 1 + p.careXP / 120 }
+
+    struct Stage { let level: Int; let name: String; let scale: CGFloat; let decay: Double; let aura: [Color]; let orbit: String? }
+
+    static let stages: [Stage] = [
+        Stage(level: 1, name: "Kit", scale: 0.72, decay: 1.0, aura: [], orbit: nil),
+        Stage(level: 5, name: "Fox", scale: 1.0, decay: 0.95, aura: [], orbit: nil),
+        Stage(level: 10, name: "Royal fox", scale: 1.05, decay: 0.9, aura: [.yellow.opacity(0.5)], orbit: "✨"),
+        Stage(level: 20, name: "Mystic fox", scale: 1.1, decay: 0.85, aura: [.purple.opacity(0.6), .blue.opacity(0.4)], orbit: "🌟"),
+        Stage(level: 35, name: "Nine-tailed kitsune", scale: 1.15, decay: 0.75,
+              aura: [.orange.opacity(0.7), .red.opacity(0.5), .yellow.opacity(0.4)], orbit: "🔥")
+    ]
+
+    var stage: Stage { Self.stages.last { level >= $0.level } ?? Self.stages[0] }
+    var nextStage: Stage? { Self.stages.first { $0.level > level } }
+    @Published var evolved: Stage?
     var ageDays: Int { max(0, Calendar.current.dateComponents([.day], from: p.born, to: Date()).day ?? 0) }
     var sick: Bool { p.health < 35 }
     var mood: Double { (p.hunger + p.fun + p.energy + p.hygiene) / 4 }
@@ -55,7 +70,7 @@ final class PetStore: ObservableObject {
 
     func update(now: Date = Date(), musicPlaying: Bool = false) {
         guard !p.ranAway else { return }
-        let dt = min(72, max(0, now.timeIntervalSince(p.lastUpdate) / 3600))
+        let dt = min(72, max(0, now.timeIntervalSince(p.lastUpdate) / 3600)) * stage.decay
         p.lastUpdate = now
         guard dt > 0 else { return }
         let bed = Economy.shared.owns("toy.bed") ? 2.0 : 1.0
@@ -97,11 +112,19 @@ final class PetStore: ObservableObject {
 
     private func care(_ xp: Int) {
         let before = level
+        let stageBefore = stage.name
         p.careXP += xp
         if level > before {
             say("I'm level \(level) now! 🎉")
             Economy.shared.earn(level * 30, .pet, "\(p.name) reached level \(level)")
             Economy.shared.addXP(40, "Pet")
+        }
+        if stage.name != stageBefore {
+            let reward = stage.level * 100
+            Economy.shared.earn(reward, .pet, "\(p.name) evolved into a \(stage.name)")
+            Economy.shared.addXP(stage.level * 10, "Pet")
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) { evolved = stage }
         }
     }
 
@@ -281,6 +304,7 @@ struct PetView: View {
                 VStack(spacing: 10) {
                     header
                     needs
+                    SecretKey(spot: .pet)
                     Spacer(minLength: 0)
                     stage(size: geo.size)
                     Spacer(minLength: 0)
@@ -290,6 +314,27 @@ struct PetView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 12)
+
+                if let evo = pet.evolved {
+                    ZStack {
+                        Color.white.opacity(0.85).ignoresSafeArea()
+                        VStack(spacing: 12) {
+                            Text("✨ EVOLUTION ✨").font(.system(size: 16, weight: .heavy, design: .rounded)).tracking(3)
+                            Text("🦊").font(.system(size: 120))
+                            Text("\(pet.p.name) became a").font(.headline)
+                            Text(evo.name).font(.system(size: 32, weight: .black, design: .rounded))
+                            Text("needs drop slower now").font(.caption)
+                            Button("Amazing") { withAnimation { pet.evolved = nil } }
+                                .font(.headline)
+                                .padding(.horizontal, 30).frame(height: 46)
+                                .background(Color.black, in: Capsule())
+                                .foregroundStyle(.white)
+                        }
+                        .foregroundStyle(.black)
+                    }
+                    .transition(.opacity)
+                    .zIndex(5)
+                }
 
                 // poop on the floor
                 if !pet.p.ranAway {
@@ -331,6 +376,8 @@ struct PetView: View {
         case "room.beach"?: colors = [Color(red: 0.45, green: 0.8, blue: 0.95), Color(red: 0.95, green: 0.85, blue: 0.6)]
         case "room.imbiss"?: colors = [Color(red: 0.75, green: 0.25, blue: 0.15), Color(red: 0.35, green: 0.18, blue: 0.08)]
         case "room.gold"?: colors = [Color(red: 0.95, green: 0.8, blue: 0.35), Color(red: 0.55, green: 0.38, blue: 0.08)]
+        case "room.void"?: colors = [Color(red: 0.12, green: 0.0, blue: 0.2), .black]
+        case "room.matrix"?: colors = [Color(red: 0.0, green: 0.25, blue: 0.05), .black]
         default:
             switch room {
             case .kitchen: colors = [Color(red: 0.98, green: 0.78, blue: 0.55), Color(red: 0.75, green: 0.45, blue: 0.3)]
@@ -355,7 +402,10 @@ struct PetView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(pet.p.name) \(pet.moodEmoji)").font(.headline)
-                    Text("level \(pet.level) · \(pet.ageDays) days old").font(.caption).foregroundStyle(.white.opacity(0.75))
+                    Text("\(pet.stage.name) · level \(pet.level) · \(pet.ageDays) days old").font(.caption).foregroundStyle(.white.opacity(0.75))
+                    if let next = pet.nextStage {
+                        Text("evolves at level \(next.level)").font(.caption2).foregroundStyle(.white.opacity(0.55))
+                    }
                 }
             }
             .buttonStyle(.plain)
@@ -483,7 +533,30 @@ struct PetView: View {
     private func foxBody(_ size: CGFloat) -> some View {
         let musicDance = player.isPlaying && !pet.p.asleep && !pet.sick
         let sad = pet.mood < 30 && !pet.p.asleep
+        let st = pet.stage
         return ZStack {
+            if !st.aura.isEmpty {
+                Circle()
+                    .fill(RadialGradient(colors: st.aura + [.clear], center: .center, startRadius: 0, endRadius: size * 0.75))
+                    .frame(width: size * 1.6, height: size * 1.6)
+                    .scaleEffect(breathe ? 1.08 : 0.92)
+                    .blur(radius: 6)
+            }
+            if let orbit = st.orbit {
+                TimelineView(.animation(minimumInterval: 1 / 30)) { tl in
+                    let t = tl.date.timeIntervalSinceReferenceDate
+                    ZStack {
+                        ForEach(0..<(st.level >= 35 ? 9 : 4), id: \.self) { i in
+                            let n = Double(st.level >= 35 ? 9 : 4)
+                            let a = t * 0.9 + Double(i) / n * 2 * .pi
+                            Text(orbit)
+                                .font(.system(size: size * 0.13))
+                                .offset(x: cos(a) * size * 0.72, y: sin(a) * size * 0.32 - size * 0.05)
+                        }
+                    }
+                }
+                .allowsHitTesting(false)
+            }
             // shadow
             Ellipse().fill(Color.black.opacity(0.25))
                 .frame(width: size * 0.8, height: size * 0.14)
@@ -510,6 +583,7 @@ struct PetView: View {
             .rotationEffect(.degrees(musicDance ? (dance ? 9 : -9) : (pet.p.asleep ? 12 : 0)))
             .offset(y: musicDance ? (dance ? -10 : 0) : 0)
             .scaleEffect(pet.eating != nil ? 1.08 : 1)
+            .scaleEffect(st.scale)
         }
     }
 
@@ -551,7 +625,7 @@ struct PetView: View {
     }
 
     private var kitchen: some View {
-        let foods = Shop.items.filter { $0.category == .pet && $0.isConsumable && eco.quantity($0.id) > 0 }
+        let foods = Shop.everything.filter { Shop.foodEffects[$0.id] != nil && eco.quantity($0.id) > 0 }
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 if foods.isEmpty {
@@ -581,7 +655,7 @@ struct PetView: View {
     }
 
     private var wardrobe: some View {
-        let wearables = Shop.items.filter { ($0.slot == .petHead || $0.slot == .petFace || $0.slot == .petRoom) && eco.owns($0.id) }
+        let wearables = Shop.everything.filter { ($0.slot == .petHead || $0.slot == .petFace || $0.slot == .petRoom) && eco.owns($0.id) }
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 if wearables.isEmpty {

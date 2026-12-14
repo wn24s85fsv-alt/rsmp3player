@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Money
 
 enum CoinCategory: String, Codable, CaseIterable, Identifiable {
-    case gambling, games, listening, shop, pet, bonus, boss, levels, exchange, achievements
+    case gambling, games, listening, shop, pet, bonus, boss, levels, exchange, achievements, stocks, bank, lottery
     var id: String { rawValue }
 
     var label: String {
@@ -18,6 +18,9 @@ enum CoinCategory: String, Codable, CaseIterable, Identifiable {
         case .levels: return "Level ups"
         case .exchange: return "Döner exchange (old)"
         case .achievements: return "Achievements"
+        case .stocks: return "Stocks"
+        case .bank: return "Bank"
+        case .lottery: return "Lottery"
         }
     }
 
@@ -33,6 +36,9 @@ enum CoinCategory: String, Codable, CaseIterable, Identifiable {
         case .levels: return "⭐"
         case .exchange: return "🥙"
         case .achievements: return "🏆"
+        case .stocks: return "📈"
+        case .bank: return "🏦"
+        case .lottery: return "🎟️"
         }
     }
 
@@ -48,6 +54,9 @@ enum CoinCategory: String, Codable, CaseIterable, Identifiable {
         case .levels: return .yellow
         case .exchange: return .brown
         case .achievements: return .mint
+        case .stocks: return .teal
+        case .bank: return .indigo
+        case .lottery: return .cyan
         }
     }
 }
@@ -63,7 +72,7 @@ struct CoinTransaction: Codable, Identifiable {
 // MARK: - Shop catalogue
 
 enum ShopCategory: String, CaseIterable, Identifiable {
-    case pet = "Pet", outfits = "Outfits", skins = "Skins", themes = "Themes", boss = "Boss gear", boosts = "Boosts"
+    case pet = "Pet", outfits = "Outfits", skins = "Skins", themes = "Themes", boss = "Boss gear", boosts = "Boosts", secret = "Black market"
     var id: String { rawValue }
     var emoji: String {
         switch self {
@@ -73,6 +82,7 @@ enum ShopCategory: String, CaseIterable, Identifiable {
         case .themes: return "🌈"
         case .boss: return "⚔️"
         case .boosts: return "🚀"
+        case .secret: return "🕶️"
         }
     }
 }
@@ -258,7 +268,7 @@ enum Shop {
         return list
     }()
 
-    static func item(_ id: String) -> ShopItem? { items.first { $0.id == id } }
+    static func item(_ id: String) -> ShopItem? { everything.first { $0.id == id } }
 
     static let foodEffects: [String: FoodEffect] = [
         "food.doner": .init(hunger: 35, fun: 5), "food.apple": .init(hunger: 12, health: 5),
@@ -268,7 +278,9 @@ enum Shop {
         "food.cake": .init(hunger: 20, fun: 25, health: -3), "food.choc": .init(hunger: 6, fun: 15),
         "food.icecream": .init(hunger: 8, fun: 20), "food.ayran": .init(hunger: 6, energy: 8, health: 3),
         "food.coffee": .init(fun: 2, energy: 35), "food.medicine": .init(health: 50),
-        "food.vitamins": .init(energy: 10, health: 15)
+        "food.vitamins": .init(energy: 10, health: 15),
+        "food.golden": .init(hunger: 40, fun: 40, energy: 40, hygiene: 40, health: 40),
+        "food.phoenix": .init(energy: 100, health: 100)
     ]
 }
 
@@ -472,7 +484,7 @@ final class Economy: ObservableObject {
         equippedItem(slot)?.emoji ?? fallback
     }
 
-    var ownedTints: [ShopItem] { Shop.items.filter { $0.hex != nil && owns($0.id) } }
+    var ownedTints: [ShopItem] { Shop.everything.filter { $0.hex != nil && owns($0.id) } }
 
     var canClaimDaily: Bool { s.lastDaily != StatsStore.dayKey(Date()) }
 
@@ -557,6 +569,12 @@ final class Economy: ObservableObject {
 
     func lost(_ bet: Int) {
         setMax("bigLoss", Double(bet))
+        let nets = UserDefaults.standard.integer(forKey: "safetyNet")
+        if nets > 0, bet >= 2 {
+            UserDefaults.standard.set(nets - 1, forKey: "safetyNet")
+            earn(bet / 2, .gambling, "Safety net (half back)")
+            show("🪂 Safety net: \(bet / 2) coins back")
+        }
     }
 
     // MARK: XP
@@ -689,6 +707,10 @@ final class Economy: ObservableObject {
         case "boost.xp": s.xpBoostUntil = max(s.xpBoostUntil ?? Date(), Date()).addingTimeInterval(30 * 60)
         case "boost.coins": s.coinBoostUntil = max(s.coinBoostUntil ?? Date(), Date()).addingTimeInterval(3600)
         case "boost.lucky": s.luckyWins += 10
+        case "boost.golden": s.luckyWins += 25
+        case "boost.megaxp": s.xpBoostUntil = max(s.xpBoostUntil ?? Date(), Date()).addingTimeInterval(3 * 3600)
+        case "boost.safety":
+            UserDefaults.standard.set(UserDefaults.standard.integer(forKey: "safetyNet") + 5, forKey: "safetyNet")
         default: break
         }
         show("Boost active!")

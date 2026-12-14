@@ -175,7 +175,8 @@ struct DiaryView: View {
                         .buttonStyle(PlopButtonStyle())
                     }
                 }
-                .padding(.bottom, 100)
+                SecretKey(spot: .diary)
+                    .padding(.bottom, 100)
             }
         }
         .padding(.horizontal, 16)
