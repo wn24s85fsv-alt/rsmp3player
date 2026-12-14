@@ -6,10 +6,12 @@ import UIKit
 
 // MARK: - Shared bits
 
+@MainActor
 func hapticTap(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
     UIImpactFeedbackGenerator(style: style).impactOccurred()
 }
 
+@MainActor
 func hapticNote(_ type: UINotificationFeedbackGenerator.FeedbackType) {
     UINotificationFeedbackGenerator().notificationOccurred(type)
 }
