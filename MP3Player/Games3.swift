@@ -172,11 +172,12 @@ struct RussianRouletteGame: View {
 
 // MARK: - Slots
 
-private let slotSymbols = ["🍒", "🍋", "🍊", "🍇", "🍉", "🔔", "⭐", "💎"]
-private let jackpotSymbol = "♿"
-private let slotReel = slotSymbols + [jackpotSymbol]
+let slotSymbols = ["🍒", "🍋", "🍊", "🍇", "🍉", "🔔", "⭐", "💎"]
+let jackpotSymbol = "♿"
+let slotReel = slotSymbols + [jackpotSymbol]
 
-private struct Reel: View {
+/// One slot reel (shared by Slots, Giant slots and Multi slots).
+struct Reel: View {
     let symbol: String
     let spinning: Bool
     let cell: CGFloat

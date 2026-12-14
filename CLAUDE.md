@@ -83,8 +83,9 @@ CI details:
   **Shortcuts.swift** (Siri "heart current song").
 
 **Games screen (FunMode.swift hub)**
-- **Hub layout:** an "apps" row, then a "games" row.
-  - Navigation is the `Game` enum: add a case, a `switch` branch and a tile.
+- **Hub layout:** an "apps" grid, then the games in three sections: 🎰 casino (`casinoTiles`), 🕹️ skill
+  (`skillTiles`) and 🎈 just for fun (`funTiles`, no coins).
+  - Navigation is the `Game` enum: add a case, a `switch` branch and a tile in the right section.
   - `EconomyOverlay`, `EventOverlay` and `FinanceNotice` are layered on top.
 - **Games.swift:** 123, blackjack, coin flip. Also holds `secureRandom`, `delay()` and `CoinFace` (the ♿ coin art).
 - **Games2.swift:** 8-ball, roulette. **Games3.swift:** Russian roulette, slots, magic mirror.
@@ -98,6 +99,10 @@ CI details:
   picker (CoreMotion tilt + haptics), Basketball.
 - **Games9.swift:** more skill games: Sauce aim, Onion juggling, Tilt maze (CoreMotion), Spit spinner, Döner drop
   (falling blocks with handheld rules: 7-bag, hold, 5 next, ghost, SRS kicks, T-spins, B2B; d-pad + A/B under it).
+- **Games10.swift:** casino: Döner derby, Pachinko, Craps, Street crossing, Giant slots, Multi slots. `SlotMath.spin()`
+  shares the classic Slots odds (`Reel`, `slotReel`, `jackpotSymbol` and `SlotsGame.payout` live in Games3.swift).
+- **Games11.swift:** skill: Onion invaders, Döner catch (100 per catch, a comeback game), Perfect pour, Döner 2048,
+  Döner jumper (tilt).
 - **Tile titles:** every game tile has a title (`GameTile("Name") { … }`) in light serif italic like the "have fun!!!"
   intro. The colour is `@AppStorage("games.titleColor")` (hex, default white), set in Settings › Games titles.
   Tiles of games that pay coins show a small `CoinIcon` after the title; pass `coins: false` for games that don't

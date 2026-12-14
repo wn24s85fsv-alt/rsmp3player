@@ -13,6 +13,11 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.6", date: "Dec 14, 2026",
+            new: ["6 new casino games: Döner derby (horse race), Pachinko with a tulip jackpot screen, Craps, Street crossing (cash out before you get run over), Giant slots (a huge machine with a real lever) and Multi slots (3 to 5 machines at once)",
+                  "5 new skill games: Onion invaders, Döner catch (100 coins per ingredient), Perfect pour, Döner 2048 and Döner jumper",
+                  "The games screen is split into Casino, Skill and Just for fun"],
+            changed: ["Flappy shows the coins you won on the game-over card"]),
         ChangelogEntry(version: "7.5", date: "Dec 14, 2026",
             new: ["Missions (games screen): 3 small missions every day, plus a daily, a weekly and a monthly challenge with big rewards (1,500 / 10,000 / 50,000 coins)",
                   "Casino VIP card: every coin you bet moves you up from Bronze to Silver, Gold, Platinum and Diamond. Higher tiers give more cashback on your losses (up to 10 %) and a daily gift (up to 2,000 coins)",

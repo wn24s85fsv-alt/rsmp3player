@@ -549,6 +549,7 @@ struct FlappyGame: View {
                 if model.state == .over {
                     VStack(spacing: 6) {
                         Text("ouch.").font(.system(size: 40, weight: .bold, design: .serif))
+                        if model.score > 0 { CoinAmount(amount: model.score * 100, size: 20, signed: true) }
                         Text("best \(model.best)").font(.headline).foregroundStyle(.secondary)
                         Text("tap to try again").font(.system(size: 18, weight: .light, design: .serif)).italic()
                     }

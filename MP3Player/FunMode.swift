@@ -8,7 +8,9 @@ struct FunView: View {
                 hilo, tower, limbo, dice, plinko, poker, shell, potato, wheel, pusher,
                 rush, slicer, roller, memory, lockpick, hoops,
                 sauce, juggle, maze, spinner, drop,
-                quests, vip }
+                quests, vip,
+                derby, pachinko, craps, street, giantSlots, multiSlots,
+                invaders, donerCatch, pour, twenty48, jumper }
     @State private var game: Game?
     @State private var shopStart = ShopCategory.pet
     @State private var shopReturn: Game?
@@ -134,6 +136,28 @@ struct FunView: View {
                 QuestsView { open(nil) }.transition(.opacity)
             case .vip?:
                 VIPView { open(nil) }.transition(.opacity)
+            case .derby?:
+                DonerDerbyGame { open(nil) }.transition(.opacity)
+            case .pachinko?:
+                PachinkoGame { open(nil) }.transition(.opacity)
+            case .craps?:
+                CrapsGame { open(nil) }.transition(.opacity)
+            case .street?:
+                StreetCrossingGame { open(nil) }.transition(.opacity)
+            case .giantSlots?:
+                GiantSlotsGame { open(nil) }.transition(.opacity)
+            case .multiSlots?:
+                MultiSlotsGame { open(nil) }.transition(.opacity)
+            case .invaders?:
+                OnionInvadersGame { open(nil) }.transition(.opacity)
+            case .donerCatch?:
+                DonerCatchGame { open(nil) }.transition(.opacity)
+            case .pour?:
+                PerfectPourGame { open(nil) }.transition(.opacity)
+            case .twenty48?:
+                Doner2048Game { open(nil) }.transition(.opacity)
+            case .jumper?:
+                DonerJumperGame { open(nil) }.transition(.opacity)
             }
         }
         .overlay { EventOverlay() }
@@ -243,129 +267,15 @@ struct FunView: View {
                     appTile("🦹", "Heist") { open(.heist) }
                 }
                 .frame(maxWidth: .infinity)
-                Text("games").font(.system(size: 15, weight: .light, design: .serif)).italic().foregroundStyle(.secondary)
-                    .padding(.top, 8)
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
-                    GameTile("123", coins: false) { open(.number) } content: {
-                        Text("123").font(.system(size: 30, weight: .bold, design: .rounded))
-                    }
-                    GameTile("Blackjack") { open(.blackjack) } content: {
-                        ZStack {
-                            MiniCard(label: "K", suit: "♥").rotationEffect(.degrees(-12)).offset(x: -10)
-                            MiniCard(label: "A", suit: "♠").rotationEffect(.degrees(10)).offset(x: 10)
-                        }
-                    }
-                    GameTile("Coin flip") { open(.coin) } content: {
-                        CoinFace(heads: false, size: 62)
-                    }
-                    GameTile("8-ball", coins: false) { open(.eightBall) } content: {
-                        ZStack {
-                            Circle().fill(Color.white.opacity(0.18))
-                                .overlay(Circle().strokeBorder(Color.white.opacity(0.4), lineWidth: 1))
-                            Circle().fill(RadialGradient(colors: [.white.opacity(0.5), .clear],
-                                                         center: UnitPoint(x: 0.3, y: 0.25), startRadius: 0, endRadius: 30))
-                            Circle().fill(Color.white).frame(width: 26, height: 26)
-                                .overlay(Text("8").font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(.black))
-                        }
-                        .frame(width: 62, height: 62)
-                    }
-                    GameTile("Roulette") { open(.roulette) } content: {
-                        RouletteWheel(size: 68)
-                    }
-                    GameTile("Russian roulette") { open(.russian) } content: {
-                        // Apple's 🔫 points left; mirrored so it points right
-                        Text("🔫").font(.system(size: 50)).scaleEffect(x: -1, y: 1)
-                    }
-                    GameTile("Slots") { open(.slots) } content: {
-                        Text("🎰").font(.system(size: 50))
-                    }
-                    GameTile("Magic mirror", coins: false) { open(.mirror) } content: {
-                        UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 5,
-                                               bottomTrailingRadius: 5, topTrailingRadius: 20, style: .continuous)
-                            .fill(LinearGradient(colors: [Color(red: 0.2, green: 0.25, blue: 0.33), Color(red: 0.06, green: 0.07, blue: 0.12)],
-                                                 startPoint: .top, endPoint: .bottom))
-                            .overlay(
-                                UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 5,
-                                                       bottomTrailingRadius: 5, topTrailingRadius: 20, style: .continuous)
-                                    .strokeBorder(LinearGradient(colors: [Color(red: 1, green: 0.88, blue: 0.5), Color(red: 0.62, green: 0.42, blue: 0.1)],
-                                                                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 4)
-                            )
-                            .frame(width: 40, height: 66)
-                    }
-                    GameTile("Guess the song") { open(.guess) } content: {
-                        ZStack {
-                            Text("🎵").font(.system(size: 40)).offset(x: -8, y: 4)
-                            Text("?").font(.system(size: 34, weight: .black, design: .rounded)).offset(x: 20, y: -14)
-                        }
-                    }
-                    GameTile("Flappy") { open(.flappy) } content: {
-                        ZStack {
-                            Canvas { ctx, size in
-                                DonerSpit.draw(in: &ctx, rect: CGRect(x: size.width - 30, y: -10, width: 26, height: 34), plateAtBottom: true)
-                                DonerSpit.draw(in: &ctx, rect: CGRect(x: size.width - 30, y: size.height - 28, width: 26, height: 38), plateAtBottom: false)
-                            }
-                            Text("♿").font(.system(size: 34)).offset(x: -14)
-                        }
-                        .frame(width: 84, height: 84)
-                        .clipped()
-                    }
-                    GameTile("Double or nothing") { open(.double) } content: {
-                        Text("2x/🖕").font(.system(size: 22, weight: .black, design: .rounded))
-                    }
-                    GameTile("Tic-tac-toe", coins: false) { open(.ticTacToe) } content: {
-                        VStack(spacing: 1) {
-                            HStack(spacing: 1) { mini("♿"); mini(""); mini("🥙") }
-                            HStack(spacing: 1) { mini(""); mini("♿"); mini("") }
-                            HStack(spacing: 1) { mini("🥙"); mini(""); mini("♿") }
-                        }
-                        .background(Color.primary.opacity(0.35))
-                    }
-                    GameTile("Döner clicker", coins: false) { open(.doner) } content: {
-                        ZStack {
-                            Text("🥙").font(.system(size: 50))
-                            Text("+1")
-                                .font(.system(size: 17, weight: .heavy, design: .rounded))
-                                .shadow(color: .black.opacity(0.6), radius: 2)
-                                .offset(x: 26, y: -26)
-                        }
-                    }
-                    GameTile("Snake") { open(.snake) } content: {
-                        HStack(spacing: 2) {
-                            ForEach(0..<2, id: \.self) { _ in
-                                RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.16, green: 0.42, blue: 0.86)).frame(width: 14, height: 14)
-                            }
-                            Text("♿").font(.system(size: 20))
-                            Text("🥙").font(.system(size: 18)).padding(.leading, 4)
-                        }
-                    }
-                    GameTile("Fortune cookie") { open(.fortune) } content: {
-                        Text("🥠").font(.system(size: 50))
-                    }
-                    GameTile("Mines") { open(.mines) } content: {
-                        VStack(spacing: 2) {
-                            HStack(spacing: 2) { Text("🥙"); Text("💣") }
-                            HStack(spacing: 2) { Text("💣"); Text("🥙") }
-                        }
-                        .font(.system(size: 26))
-                    }
-                    GameTile("Crash") { open(.crash) } content: {
-                        ZStack {
-                            Text("📈").font(.system(size: 44)).opacity(0.5)
-                            Text("🚀").font(.system(size: 34)).offset(x: 18, y: -18)
-                        }
-                    }
-                    GameTile("Döner stack") { open(.stack) } content: {
-                        VStack(spacing: 2) {
-                            RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.9, green: 0.25, blue: 0.2)).frame(width: 44, height: 10)
-                            RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.35, green: 0.75, blue: 0.3)).frame(width: 52, height: 10).offset(x: 4)
-                            RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.55, green: 0.32, blue: 0.15)).frame(width: 56, height: 10)
-                            RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.93, green: 0.78, blue: 0.5)).frame(width: 60, height: 12)
-                        }
-                    }
-                    newTiles
-                    v74Tiles
-                }
-                .frame(maxWidth: .infinity)
+                section("🎰 casino", "bet your coins")
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 18) { casinoTiles }
+                    .frame(maxWidth: .infinity)
+                section("🕹️ skill", "play to earn coins")
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 18) { skillTiles }
+                    .frame(maxWidth: .infinity)
+                section("🎈 just for fun", "no coins, just fun")
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 18) { funTiles }
+                    .frame(maxWidth: .infinity)
                 SecretKey(spot: .hub)
                     .padding(.bottom, 30)
                 }
@@ -376,8 +286,53 @@ struct FunView: View {
         }
     }
 
-    /// The v7.3 games, kept in their own builder so the hub type-checks quickly.
-    @ViewBuilder private var newTiles: some View {
+    /// Betting games (bet → payout).
+    @ViewBuilder private var casinoTiles: some View {
+        GameTile("Blackjack") { open(.blackjack) } content: {
+            ZStack {
+                MiniCard(label: "K", suit: "♥").rotationEffect(.degrees(-12)).offset(x: -10)
+                MiniCard(label: "A", suit: "♠").rotationEffect(.degrees(10)).offset(x: 10)
+            }
+        }
+        GameTile("Coin flip") { open(.coin) } content: {
+            CoinFace(heads: false, size: 62)
+        }
+        GameTile("Roulette") { open(.roulette) } content: {
+            RouletteWheel(size: 68)
+        }
+        GameTile("Russian roulette") { open(.russian) } content: {
+            // Apple's 🔫 points left; mirrored so it points right
+            Text("🔫").font(.system(size: 50)).scaleEffect(x: -1, y: 1)
+        }
+        GameTile("Slots") { open(.slots) } content: {
+            Text("🎰").font(.system(size: 50))
+        }
+        GameTile("Giant slots") { open(.giantSlots) } content: {
+            Text("🎰").font(.system(size: 66))
+        }
+        GameTile("Multi slots") { open(.multiSlots) } content: {
+            ZStack {
+                Text("🎰").font(.system(size: 30)).offset(x: -16, y: -14)
+                Text("🎰").font(.system(size: 30)).offset(x: 16, y: -14)
+                Text("🎰").font(.system(size: 30)).offset(y: 16)
+            }
+        }
+        GameTile("Double or nothing") { open(.double) } content: {
+            Text("2x/🖕").font(.system(size: 22, weight: .black, design: .rounded))
+        }
+        GameTile("Mines") { open(.mines) } content: {
+            VStack(spacing: 2) {
+                HStack(spacing: 2) { Text("🥙"); Text("💣") }
+                HStack(spacing: 2) { Text("💣"); Text("🥙") }
+            }
+            .font(.system(size: 26))
+        }
+        GameTile("Crash") { open(.crash) } content: {
+            ZStack {
+                Text("📈").font(.system(size: 44)).opacity(0.5)
+                Text("🚀").font(.system(size: 34)).offset(x: 18, y: -18)
+            }
+        }
         GameTile("Hi-Lo") { open(.hilo) } content: {
             ZStack {
                 MiniCard(label: "7", suit: "♦")
@@ -452,6 +407,108 @@ struct FunView: View {
                 CoinIcon(size: 30).offset(y: -11)
             }
         }
+        GameTile("Döner derby") { open(.derby) } content: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("🥙").font(.system(size: 20)).offset(x: 24)
+                Text("🥙").font(.system(size: 20)).offset(x: 6)
+                Text("🥙").font(.system(size: 20)).offset(x: 14)
+            }
+            .overlay(alignment: .trailing) { Rectangle().fill(Color.white.opacity(0.7)).frame(width: 2).offset(x: 34) }
+        }
+        GameTile("Pachinko") { open(.pachinko) } content: {
+            ZStack {
+                VStack(spacing: 7) {
+                    ForEach(0..<4, id: \.self) { r in
+                        HStack(spacing: 10) {
+                            ForEach(0..<(r % 2 == 0 ? 4 : 3), id: \.self) { _ in Circle().fill(Color(white: 0.85)).frame(width: 4, height: 4) }
+                        }
+                    }
+                }
+                Circle().fill(RadialGradient(colors: [.white, Color(white: 0.55)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 7))
+                    .frame(width: 12, height: 12).offset(x: 6, y: -8)
+                Text("🌷").font(.system(size: 14)).offset(y: 26)
+            }
+        }
+        GameTile("Craps") { open(.craps) } content: {
+            HStack(spacing: 4) {
+                Text("⚂").font(.system(size: 40)).rotationEffect(.degrees(-12))
+                Text("⚃").font(.system(size: 40)).rotationEffect(.degrees(10))
+            }
+        }
+        GameTile("Street crossing") { open(.street) } content: {
+            ZStack {
+                HStack(spacing: 14) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        VStack(spacing: 6) { ForEach(0..<4, id: \.self) { _ in Rectangle().fill(Color.white.opacity(0.5)).frame(width: 2, height: 8) } }
+                    }
+                }
+                Text("♿").font(.system(size: 26)).offset(x: -24, y: 12)
+                Text("🚗").font(.system(size: 22)).rotationEffect(.degrees(-90)).offset(x: 8, y: -16)
+            }
+        }
+    }
+
+    /// Games that pay coins for playing well.
+    @ViewBuilder private var skillTiles: some View {
+        GameTile("Flappy") { open(.flappy) } content: {
+            ZStack {
+                Canvas { ctx, size in
+                    DonerSpit.draw(in: &ctx, rect: CGRect(x: size.width - 30, y: -10, width: 26, height: 34), plateAtBottom: true)
+                    DonerSpit.draw(in: &ctx, rect: CGRect(x: size.width - 30, y: size.height - 28, width: 26, height: 38), plateAtBottom: false)
+                }
+                Text("♿").font(.system(size: 34)).offset(x: -14)
+            }
+            .frame(width: 84, height: 84)
+            .clipped()
+        }
+        GameTile("Döner stack") { open(.stack) } content: {
+            VStack(spacing: 2) {
+                RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.9, green: 0.25, blue: 0.2)).frame(width: 44, height: 10)
+                RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.35, green: 0.75, blue: 0.3)).frame(width: 52, height: 10).offset(x: 4)
+                RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.55, green: 0.32, blue: 0.15)).frame(width: 56, height: 10)
+                RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.93, green: 0.78, blue: 0.5)).frame(width: 60, height: 12)
+            }
+        }
+        GameTile("Endless roller") { open(.roller) } content: {
+            HStack(spacing: 0) {
+                Text("💨").font(.system(size: 20))
+                Text("♿").font(.system(size: 40))
+                Text("🧅").font(.system(size: 18)).offset(y: 10)
+            }
+        }
+        GameTile("Döner drop") { open(.drop) } content: {
+            VStack(spacing: 2) {
+                HStack(spacing: 2) { dropMini(2); dropMini(2); dropMini(2); Color.clear.frame(width: 12, height: 12) }
+                HStack(spacing: 2) { Color.clear.frame(width: 12, height: 12); dropMini(2); Color.clear.frame(width: 12, height: 12); dropMini(6) }
+                HStack(spacing: 2) { dropMini(0); dropMini(3); dropMini(3); dropMini(6) }
+                HStack(spacing: 2) { dropMini(0); dropMini(4); dropMini(4); dropMini(6) }
+            }
+        }
+        GameTile("Döner catch") { open(.donerCatch) } content: {
+            ZStack {
+                Text("🍅").font(.system(size: 22)).offset(x: -14, y: -24)
+                Text("🥩").font(.system(size: 22)).offset(x: 16, y: -8)
+                Text("🫓").font(.system(size: 40)).offset(y: 20)
+            }
+        }
+        GameTile("Snake") { open(.snake) } content: {
+            HStack(spacing: 2) {
+                ForEach(0..<2, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.16, green: 0.42, blue: 0.86)).frame(width: 14, height: 14)
+                }
+                Text("♿").font(.system(size: 20))
+                Text("🥙").font(.system(size: 18)).padding(.leading, 4)
+            }
+        }
+        GameTile("Guess the song") { open(.guess) } content: {
+            ZStack {
+                Text("🎵").font(.system(size: 40)).offset(x: -8, y: 4)
+                Text("?").font(.system(size: 34, weight: .black, design: .rounded)).offset(x: 20, y: -14)
+            }
+        }
+        GameTile("Fortune cookie") { open(.fortune) } content: {
+            Text("🥠").font(.system(size: 50))
+        }
         GameTile("Döner rush") { open(.rush) } content: {
             ZStack {
                 Text("🧑‍🍳").font(.system(size: 42)).offset(x: -10, y: -4)
@@ -462,13 +519,6 @@ struct FunView: View {
             ZStack {
                 Text("🍖").font(.system(size: 42)).offset(x: -10, y: 6)
                 Text("🔪").font(.system(size: 30)).offset(x: 20, y: -16)
-            }
-        }
-        GameTile("Endless roller") { open(.roller) } content: {
-            HStack(spacing: 0) {
-                Text("💨").font(.system(size: 20))
-                Text("♿").font(.system(size: 40))
-                Text("🧅").font(.system(size: 18)).offset(y: 10)
             }
         }
         GameTile("Cover memory") { open(.memory) } content: {
@@ -486,10 +536,6 @@ struct FunView: View {
                 Text("🏀").font(.system(size: 36)).offset(x: 8, y: 12)
             }
         }
-    }
-
-    /// The v7.4 games.
-    @ViewBuilder private var v74Tiles: some View {
         GameTile("Sauce aim") { open(.sauce) } content: {
             ZStack {
                 Capsule().fill(Color(red: 0.93, green: 0.78, blue: 0.5)).frame(width: 70, height: 30).offset(y: 14)
@@ -529,16 +575,90 @@ struct FunView: View {
                 Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 16, weight: .bold)).offset(x: 24, y: -24)
             }
         }
-        GameTile("Döner drop") { open(.drop) } content: {
-            VStack(spacing: 2) {
-                HStack(spacing: 2) { dropMini(2); dropMini(2); dropMini(2); Color.clear.frame(width: 12, height: 12) }
-                HStack(spacing: 2) { Color.clear.frame(width: 12, height: 12); dropMini(2); Color.clear.frame(width: 12, height: 12); dropMini(6) }
-                HStack(spacing: 2) { dropMini(0); dropMini(3); dropMini(3); dropMini(6) }
-                HStack(spacing: 2) { dropMini(0); dropMini(4); dropMini(4); dropMini(6) }
+        GameTile("Onion invaders") { open(.invaders) } content: {
+            VStack(spacing: 4) {
+                HStack(spacing: 4) { Text("🧅"); Text("🧅"); Text("🧅") }.font(.system(size: 16))
+                HStack(spacing: 4) { Text("🧅"); Text("🧅") }.font(.system(size: 16))
+                Text("🧴").font(.system(size: 24)).padding(.top, 6)
+            }
+        }
+        GameTile("Perfect pour") { open(.pour) } content: {
+            ZStack(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: 6).fill(Color(white: 0.95)).frame(width: 40, height: 34)
+                RoundedRectangle(cornerRadius: 6).strokeBorder(Color.white.opacity(0.8), lineWidth: 2).frame(width: 40, height: 56)
+                Rectangle().fill(Color.red).frame(width: 48, height: 2).offset(y: -38)
+            }
+        }
+        GameTile("Döner 2048") { open(.twenty48) } content: {
+            VStack(spacing: 3) {
+                HStack(spacing: 3) { memoryMini("🍅"); memoryMini("🥩") }
+                HStack(spacing: 3) { memoryMini("🥬"); memoryMini("🥙") }
+            }
+        }
+        GameTile("Döner jumper") { open(.jumper) } content: {
+            ZStack {
+                Capsule().fill(Color(red: 0.36, green: 0.78, blue: 0.32)).frame(width: 40, height: 8).offset(x: -14, y: 26)
+                Capsule().fill(Color(red: 0.55, green: 0.36, blue: 0.2)).frame(width: 40, height: 8).offset(x: 16, y: -2)
+                Text("🥙").font(.system(size: 34)).offset(x: -10, y: -14)
             }
         }
     }
 
+    /// No coins, just fun.
+    @ViewBuilder private var funTiles: some View {
+        GameTile("123", coins: false) { open(.number) } content: {
+            Text("123").font(.system(size: 30, weight: .bold, design: .rounded))
+        }
+        GameTile("8-ball", coins: false) { open(.eightBall) } content: {
+            ZStack {
+                Circle().fill(Color.white.opacity(0.18))
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.4), lineWidth: 1))
+                Circle().fill(RadialGradient(colors: [.white.opacity(0.5), .clear],
+                                             center: UnitPoint(x: 0.3, y: 0.25), startRadius: 0, endRadius: 30))
+                Circle().fill(Color.white).frame(width: 26, height: 26)
+                    .overlay(Text("8").font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(.black))
+            }
+            .frame(width: 62, height: 62)
+        }
+        GameTile("Magic mirror", coins: false) { open(.mirror) } content: {
+            UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 5,
+                                   bottomTrailingRadius: 5, topTrailingRadius: 20, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.2, green: 0.25, blue: 0.33), Color(red: 0.06, green: 0.07, blue: 0.12)],
+                                     startPoint: .top, endPoint: .bottom))
+                .overlay(
+                    UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 5,
+                                           bottomTrailingRadius: 5, topTrailingRadius: 20, style: .continuous)
+                        .strokeBorder(LinearGradient(colors: [Color(red: 1, green: 0.88, blue: 0.5), Color(red: 0.62, green: 0.42, blue: 0.1)],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 4)
+                )
+                .frame(width: 40, height: 66)
+        }
+        GameTile("Tic-tac-toe", coins: false) { open(.ticTacToe) } content: {
+            VStack(spacing: 1) {
+                HStack(spacing: 1) { mini("♿"); mini(""); mini("🥙") }
+                HStack(spacing: 1) { mini(""); mini("♿"); mini("") }
+                HStack(spacing: 1) { mini("🥙"); mini(""); mini("♿") }
+            }
+            .background(Color.primary.opacity(0.35))
+        }
+        GameTile("Döner clicker", coins: false) { open(.doner) } content: {
+            ZStack {
+                Text("🥙").font(.system(size: 50))
+                Text("+1")
+                    .font(.system(size: 17, weight: .heavy, design: .rounded))
+                    .shadow(color: .black.opacity(0.6), radius: 2)
+                    .offset(x: 26, y: -26)
+            }
+        }
+    }
+
+    private func section(_ title: String, _ hint: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).font(.system(size: 17, weight: .light, design: .serif)).italic()
+            Text(hint).font(.system(size: 12, weight: .light, design: .serif)).italic().foregroundStyle(.secondary)
+        }
+        .padding(.top, 10)
+    }
     private func dropMini(_ kind: Int) -> some View {
         RoundedRectangle(cornerRadius: 2).fill(DropModel.colors[kind]).frame(width: 12, height: 12)
     }
