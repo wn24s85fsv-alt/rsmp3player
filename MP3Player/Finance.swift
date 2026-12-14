@@ -102,7 +102,7 @@ final class FinanceStore: ObservableObject {
     @Published var notice: String?
 
     static let fee = 0.01
-    static let lottoPrice = 50
+    static let lottoPrice = 58   // 50 + 15 % (v7.7)
     static let lottoRange = 1...30
     static let lottoPick = 5
     static let maxSavings: Double = 250_000
@@ -182,7 +182,7 @@ final class FinanceStore: ObservableObject {
             let day = f.tickets[i].drawDay
             guard let drawn = Self.drawnNumbers(day: day, now: now) else { continue }
             let hits = Set(f.tickets[i].numbers).intersection(drawn).count
-            let prize: Int
+            var prize: Int
             switch hits {
             case 5: prize = Int(f.jackpot); f.jackpot = 25_000
             case 4: prize = 10_000
@@ -190,6 +190,7 @@ final class FinanceStore: ObservableObject {
             case 2: prize = 100
             default: prize = 0
             }
+            prize = Int((Double(prize) * Luck.payBoost).rounded())   // house luck: wins pay 5 % more
             f.tickets[i].checked = true
             f.tickets[i].won = prize
             if prize > 0 {
@@ -1052,7 +1053,7 @@ struct LotteryView: View {
 
 struct ScratchCardView: View {
     let onBack: () -> Void
-    static let price = 25
+    static let price = 29   // 25 + 15 % (v7.7)
     private static let prizes: [(String, Int, Double)] = [("💎", 1000, 0.003), ("♿", 250, 0.012), ("🦊", 100, 0.03),
                                                           ("🥙", 50, 0.08), ("🍀", 25, 0.12)]
     private static let symbols = ["💎", "♿", "🦊", "🥙", "🍀", "🧅"]
@@ -1125,7 +1126,8 @@ struct ScratchCardView: View {
 
     private func buy() {
         guard Economy.shared.bet(Self.price, game: "Scratch card") else { return }
-        var roll = Double.random(in: 0..<1, using: &secureRandom)
+        // house luck: every prize is 10 % more likely
+        var roll = Double.random(in: 0..<1, using: &secureRandom) / Luck.winBoost
         var win: (String, Int)?
         for p in Self.prizes {
             if roll < p.2 { win = (p.0, p.1); break }

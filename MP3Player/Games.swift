@@ -324,7 +324,13 @@ struct BlackjackGame: View {
 
     private func hit() {
         guard outcome == nil, !busy else { return }
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { player.append(draw()) }
+        var card = draw()
+        // house luck: a card that would bust you sometimes goes back under the deck
+        if blackjackTotal(player + [card]).total > 21, Luck.retry(0.43), !deck.isEmpty {
+            deck.insert(card, at: 0)
+            card = draw()
+        }
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { player.append(card) }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         let total = playerTotal.total
         if total > 21 {
@@ -344,7 +350,14 @@ struct BlackjackGame: View {
             await delay(0.7)
             // Dealer draws to 17 and stands on all 17s
             while blackjackTotal(dealer).total < 17 {
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { dealer.append(draw()) }
+                var card = draw()
+                // house luck: now and then a card that would beat you goes back under the deck
+                let after = blackjackTotal(dealer + [card]).total
+                if after >= 17, after <= 21, after > playerTotal.total, Luck.retry(0.43), !deck.isEmpty {
+                    deck.insert(card, at: 0)
+                    card = draw()
+                }
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { dealer.append(card) }
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 await delay(0.65)
             }
@@ -677,7 +690,8 @@ struct CoinFlipGame: View {
         withAnimation(.easeOut(duration: 0.2)) { result = nil; won = nil }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
-        let heads = Bool.random(using: &secureRandom)
+        var heads = Bool.random(using: &secureRandom)
+        if let call { heads = Luck.win(0.5) ? call : !call }   // house luck
         let currentlyHeads = Int((angle / 180).rounded()) % 2 == 0
         // Three full flips, plus half a flip if the side has to change
         let target = angle + 1080 + (heads == currentlyHeads ? 0 : 180)

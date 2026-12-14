@@ -407,7 +407,11 @@ struct RouletteGame: View {
         withAnimation(.easeOut(duration: 0.2)) { result = nil; won = nil }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
-        let number = Roulette.order.randomElement(using: &secureRandom)!
+        var number = Roulette.order.randomElement(using: &secureRandom)!
+        // house luck
+        if !bet.wins(number), Luck.retry(bet == .zero ? 1.0 / 37 : 18.0 / 37) {
+            number = Roulette.order.randomElement(using: &secureRandom)!
+        }
         let index = Double(Roulette.order.firstIndex(of: number)!)
         let seg = 360.0 / 37
 

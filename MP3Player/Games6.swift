@@ -115,6 +115,15 @@ struct MinesGame: View {
 
     private func pick(_ i: Int) {
         guard playing else { return }
+        // house luck: sometimes the mine you hit quietly moves to another hidden tile
+        if mines.contains(i) {
+            let hidden = (0..<size).filter { $0 != i && !revealed.contains($0) && !mines.contains($0) }
+            let pSafe = Double(size - mineCount - revealed.count) / Double(size - revealed.count)
+            if let spot = hidden.randomElement(using: &secureRandom), Luck.rescue(pSafe) {
+                mines.remove(i)
+                mines.insert(spot)
+            }
+        }
         if mines.contains(i) {
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
@@ -260,7 +269,8 @@ struct CrashGame: View {
         guard Economy.shared.bet(bet, game: "Crash") else { return }
         stake = bet
         let u = Double.random(in: 0..<1, using: &secureRandom)
-        crashAt = max(1.0, (0.97 / (1 - u) * 100).rounded(.down) / 100)
+        // house luck: the rocket flies 10 % further (every cash-out target 10 % more likely)
+        crashAt = max(1.0, (0.97 * Luck.winBoost / (1 - u) * 100).rounded(.down) / 100)
         current = 1
         crashed = false
         cashedAt = nil

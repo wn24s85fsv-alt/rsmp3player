@@ -8,15 +8,22 @@ import UIKit
 
 enum SlotMath {
     /// Three reel symbols. The ♿♿♿ jackpot comes up 1 in 220 spins.
+    /// With house luck: the jackpot is 1 in 200, and a losing spin is sometimes spun again.
     static func spin() -> (reels: [String], jackpot: Bool) {
-        if Double.random(in: 0..<1, using: &secureRandom) < 1.0 / 220 {
+        if Luck.win(1.0 / 220) {
             return ([jackpotSymbol, jackpotSymbol, jackpotSymbol], true)
         }
+        var out = plain()
+        if SlotsGame.payout(out) == 0, Luck.retry(0.4) { out = plain() }
+        return (out, false)
+    }
+
+    private static func plain() -> [String] {
         var out: [String]
         repeat {
             out = (0..<3).map { _ in slotReel.randomElement(using: &secureRandom)! }
         } while out.allSatisfy { $0 == jackpotSymbol }
-        return (out, false)
+        return out
     }
 
     static let gold = LinearGradient(colors: [Color(red: 1, green: 0.85, blue: 0.4), Color(red: 0.7, green: 0.48, blue: 0.1)],
@@ -174,12 +181,17 @@ struct DonerDerbyGame: View {
         let payoutMultiplier = multiplier(chosen)
 
         // decide the winner by the odds, then script the race around it
-        var roll = Double.random(in: 0..<1, using: &secureRandom)
-        var win = 5
-        for i in 0..<6 {
-            roll -= chances[i]
-            if roll < 0 { win = i; break }
+        let odds = chances
+        let race: () -> Int = {
+            var roll = Double.random(in: 0..<1, using: &secureRandom)
+            for i in 0..<6 {
+                roll -= odds[i]
+                if roll < 0 { return i }
+            }
+            return 5
         }
+        var win = race()
+        if win != chosen, Luck.retry(odds[chosen]) { win = race() }   // house luck
         var t = (0..<6).map { _ in Double.random(in: 5.25...6.6) }
         t[win] = 5.0
         times = t
@@ -349,8 +361,13 @@ struct PachinkoGame: View {
         hapticTap(.rigid)
 
         // outcome first: out 42 %, ½× 25 %, 1.5× 20 %, 2.5× 7 %, tulip 6 %  (about 95 % back)
-        let u = Double.random(in: 0..<1, using: &secureRandom)
-        let pocket: Pocket = u < 0.42 ? .out : u < 0.67 ? .half : u < 0.87 ? .one : u < 0.94 ? .two : .tulip
+        let draw: () -> Pocket = {
+            let u = Double.random(in: 0..<1, using: &secureRandom)
+            return u < 0.42 ? .out : u < 0.67 ? .half : u < 0.87 ? .one : u < 0.94 ? .two : .tulip
+        }
+        var pocket = draw()
+        // house luck: a losing ball (out or ½×) is sometimes launched again
+        if pocket == .out || pocket == .half, Luck.retry(0.33) { pocket = draw() }
 
         let steps: Int
         let target: Int
@@ -401,7 +418,7 @@ struct PachinkoGame: View {
                 hapticNote(.warning)
                 while reelBusy { await delay(0.1) }
                 reelBusy = true
-                let jackpot = Double.random(in: 0..<1, using: &secureRandom) < 1.0 / 6
+                let jackpot = Luck.win(1.0 / 6)   // house luck
                 let n = Int.random(in: 1...7, using: &secureRandom)
                 var final = [n, n, n]
                 if !jackpot {
@@ -585,7 +602,11 @@ struct CrapsGame: View {
         }
         rolling = true
         hapticTap(.medium)
-        let a = Int.random(in: 1...6, using: &secureRandom), b = Int.random(in: 1...6, using: &secureRandom)
+        var a = Int.random(in: 1...6, using: &secureRandom), b = Int.random(in: 1...6, using: &secureRandom)
+        // house luck: a roll that would lose you the bet is sometimes rolled again
+        if losing(a + b), Luck.retry(0.47) {
+            a = Int.random(in: 1...6, using: &secureRandom); b = Int.random(in: 1...6, using: &secureRandom)
+        }
         Task {
             for i in 0..<10 {
                 dice = [Int.random(in: 1...6), Int.random(in: 1...6)]
@@ -597,6 +618,15 @@ struct CrapsGame: View {
             hapticTap(.rigid)
             resolve(a + b)
             rolling = false
+        }
+    }
+
+    /// True when this sum ends the round as a loss.
+    private func losing(_ sum: Int) -> Bool {
+        switch kind {
+        case .field: return [5, 6, 7, 8].contains(sum)
+        case .pass: return point.map { sum == 7 && $0 != 7 } ?? [2, 3, 12].contains(sum)
+        case .dontPass: return point.map { sum == $0 } ?? [7, 11].contains(sum)
         }
     }
 
@@ -815,7 +845,7 @@ struct StreetCrossingGame: View {
         guard phase == .walking, !moving, at < Self.lanes else { return }
         moving = true
         let next = at + 1
-        let hit = Double.random(in: 0..<1, using: &secureRandom) < risk
+        let hit = !Luck.win(1 - risk)   // house luck
         Task {
             if hit {
                 crashLane = next

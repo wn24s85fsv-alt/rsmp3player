@@ -6,10 +6,18 @@ struct PropertyType: Identifiable {
     let id: String
     let name: String
     let emoji: String
-    let price: Int
+    let basePrice: Int
     let rent: Double          // per day at level 1
     let minLevel: Int
     let blurb: String
+
+    /// What it costs now (+15 % since v7.7).
+    var price: Int { Prices.up(basePrice) }
+
+    init(id: String, name: String, emoji: String, price: Int, rent: Double, minLevel: Int, blurb: String) {
+        self.id = id; self.name = name; self.emoji = emoji; self.basePrice = price
+        self.rent = rent; self.minLevel = minLevel; self.blurb = blurb
+    }
 
     static let all: [PropertyType] = [
         .init(id: "stand", name: "Döner stand", emoji: "🛖", price: 2_000, rent: 70, minLevel: 1, blurb: "A tiny stand on the corner. Everyone starts somewhere."),

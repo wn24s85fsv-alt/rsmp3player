@@ -13,6 +13,11 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.7", date: "Dec 15, 2026",
+            new: [],
+            changed: ["House luck: every gambling win pays 5 % more and every gambling game is about 10 % more likely to win (casino games, scratch cards; lotto wins pay 5 % more)",
+                      "Everything you buy costs 15 % more: shop, black market, houses and upgrades, heist crews, lotto tickets, scratch cards",
+                      "Leveling is harder: you get 40 % less XP. The levels you already have stay"]),
         ChangelogEntry(version: "7.6.2", date: "Dec 14, 2026",
             new: ["Döner drop combo bonus: clear lines with pieces in a row and every line pays 10 more (110, 120, 130 …)",
                   "A one-time sorry gift of 5,000 ♿ for the Döner drop payout bug, waiting on the games screen"]),

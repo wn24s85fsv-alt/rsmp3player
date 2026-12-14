@@ -136,7 +136,7 @@ struct RussianRouletteGame: View {
         guard Economy.shared.bet(bet, game: "Russian roulette") else { return }
         let stake = bet
         busy = true
-        let dead = Int.random(in: 0..<6, using: &secureRandom) == 0
+        let dead = !Luck.win(5.0 / 6)   // house luck: a bit less than 1 in 6
         if dead {
             Economy.shared.lost(stake)
         } else {
@@ -407,15 +407,7 @@ struct SlotsGame: View {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
         // Decide the outcome up front
-        let jackpot = Double.random(in: 0..<1, using: &secureRandom) < 1.0 / 220
-        var outcome: [String]
-        if jackpot {
-            outcome = [jackpotSymbol, jackpotSymbol, jackpotSymbol]
-        } else {
-            repeat {
-                outcome = (0..<3).map { _ in slotReel.randomElement(using: &secureRandom)! }
-            } while outcome.allSatisfy { $0 == jackpotSymbol }
-        }
+        let (outcome, jackpot) = SlotMath.spin()   // shared odds, with house luck
 
         Task {
             withAnimation(.easeIn(duration: 0.35)) { leverPulled = true }

@@ -109,12 +109,22 @@ struct ShopItem: Identifiable {
     let id: String
     let name: String
     let emoji: String
-    let price: Int
+    /// The catalogue price before the v7.7 price rise.
+    let basePrice: Int
     let category: ShopCategory
     let desc: String
     let kind: Kind
     var minLevel = 1
     var hex: String? = nil       // glass colour themes
+
+    /// What it costs now (+15 %).
+    var price: Int { Prices.up(basePrice) }
+
+    init(id: String, name: String, emoji: String, price: Int, category: ShopCategory, desc: String, kind: Kind,
+         minLevel: Int = 1, hex: String? = nil) {
+        self.id = id; self.name = name; self.emoji = emoji; self.basePrice = price
+        self.category = category; self.desc = desc; self.kind = kind; self.minLevel = minLevel; self.hex = hex
+    }
 
     var isConsumable: Bool { if case .consumable = kind { return true }; return false }
     var slot: EquipSlot? { if case .equip(let s) = kind { return s }; return nil }
@@ -463,6 +473,8 @@ final class Economy: ObservableObject {
     var unlocked: Set<String> { Set(s.achievements) }
 
     static func xpNeeded(forLevel level: Int) -> Int { 100 + (level - 1) * 60 }
+    /// Share of XP you actually get (v7.7: leveling is harder).
+    static let xpRate = 0.6
 
     var level: Int {
         var lv = 1, rest = s.xp
@@ -580,6 +592,8 @@ final class Economy: ObservableObject {
     /// Pays out a gambling win (total returned, including the stake).
     func payout(_ total: Int, bet: Int, game: String) {
         var total = total
+        // house luck: every win pays 5 % more (refunds stay the same)
+        if total > bet { total = Int((Double(total) * Luck.payBoost).rounded()) }
         if total > bet, s.luckyWins > 0 {
             total += Int(Double(total - bet) * 0.1)
             s.luckyWins -= 1
@@ -609,7 +623,12 @@ final class Economy: ObservableObject {
     func addXP(_ amount: Int, _ source: String) {
         guard amount > 0 else { return }
         let before = level
-        s.xp += amount * (xpBoosted ? 2 : 1)
+        // harder leveling (v7.7): 40 % less XP. Levels you already have stay. The leftover
+        // fraction is carried over so small gains (1–2 XP) still add up.
+        let raw = Double(amount * (xpBoosted ? 2 : 1)) * Self.xpRate + s.counters["xp.carry", default: 0]
+        let gained = Int(raw)
+        s.counters["xp.carry"] = raw - Double(gained)
+        s.xp += gained
         s.counters["xp.\(source)", default: 0] += Double(amount)
         let after = level
         if after > before {
@@ -836,6 +855,48 @@ final class Economy: ObservableObject {
 struct CoinIcon: View {
     var size: CGFloat = 18
     var body: some View { CoinFace(heads: true, size: size) }
+}
+
+/// The v7.7 price rise: everything you buy costs 15 % more.
+enum Prices {
+    static let factor = 1.15
+    static func up(_ n: Int) -> Int { Int((Double(n) * factor).rounded()) }
+}
+
+/// House luck for every gambling game (v7.7): wins pay 5 % more (in `Economy.payout`) and
+/// every win is about 10 % more likely. A chance p becomes min(p × 1.1, 1 − (1 − p) / 1.1):
+/// 10 % more likely to win, or 10 % less likely to lose, whichever is smaller (so near-sure wins
+/// don't become free money).
+enum Luck {
+    static let payBoost = 1.05
+    static let winBoost = 1.10
+
+    static func chance(_ p: Double) -> Double {
+        guard p > 0 else { return 0 }
+        guard p < 1 else { return 1 }
+        return min(p * winBoost, 1 - (1 - p) / winBoost)
+    }
+
+    /// A win with the boosted chance.
+    static func win(_ p: Double) -> Bool {
+        Double.random(in: 0..<1, using: &secureRandom) < chance(p)
+    }
+
+    /// After a round came out as a loss: true when the round should be rolled once more.
+    /// The re-roll wins with p again, so overall the win chance goes from p to chance(p).
+    static func retry(_ p: Double) -> Bool {
+        guard p > 0, p < 1 else { return false }
+        let r = min(1, (chance(p) - p) / (p * (1 - p)))
+        return Double.random(in: 0..<1, using: &secureRandom) < r
+    }
+
+    /// After a round came out as a loss: true when luck turns it into a win, so that overall
+    /// the win chance goes from p to chance(p). Then pick a winning outcome instead.
+    static func rescue(_ p: Double) -> Bool {
+        guard p > 0, p < 1 else { return false }
+        let q = (chance(p) - p) / (1 - p)
+        return Double.random(in: 0..<1, using: &secureRandom) < q
+    }
 }
 
 /// The ♿ coin as a picture, for places that only take text or images (Canvas, emoji strings).

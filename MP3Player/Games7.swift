@@ -188,8 +188,10 @@ struct HiLoGame: View {
         guard playing else { return }
         let m = step(higher: higher)
         let old = card.rank
-        let next = randomCard()
-        let ok = higher ? next.rank >= old : next.rank <= old
+        var next = randomCard()
+        let wins: (PlayingCard) -> Bool = { higher ? $0.rank >= old : $0.rank <= old }
+        if !wins(next), Luck.retry(chance(higher: higher)) { next = randomCard() }   // house luck
+        let ok = wins(next)
         withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
             trail.insert(card, at: 0)
             card = next
@@ -337,6 +339,10 @@ struct OnionTowerGame: View {
 
     private func pick(floor f: Int, tile i: Int) {
         guard playing, f == picks.count, f < onions.count else { return }
+        // house luck: sometimes the onion was under another tile after all
+        if onions[f] == i, mode.tiles > 1, Luck.rescue(Double(mode.tiles - 1) / Double(mode.tiles)) {
+            onions[f] = (i + Int.random(in: 1..<mode.tiles, using: &secureRandom)) % mode.tiles
+        }
         if onions[f] == i {
             hapticNote(.error)
             hapticTap(.heavy)
@@ -449,7 +455,8 @@ struct LimboGame: View {
         let stake = bet
         let goal = target
         let u = Double.random(in: 0..<1, using: &secureRandom)
-        let result = min(1_000_000, max(1, (0.97 / (1 - u) * 100).rounded(.down) / 100))
+        // house luck: every target is 10 % more likely
+        let result = min(1_000_000, max(1, (0.97 * Luck.winBoost / (1 - u) * 100).rounded(.down) / 100))
         rolling = true
         won = nil
         hapticTap(.medium)
@@ -572,7 +579,12 @@ struct DiceGame: View {
         let goal = target
         let isOver = over
         let mult = payoutMultiplier
-        let result = Double(Int.random(in: 0...9999, using: &secureRandom)) / 100
+        var result = Double(Int.random(in: 0...9999, using: &secureRandom)) / 100
+        // house luck
+        let pWin = isOver ? (100 - goal) / 100 : goal / 100
+        if !(isOver ? result > goal : result < goal), Luck.retry(pWin) {
+            result = Double(Int.random(in: 0...9999, using: &secureRandom)) / 100
+        }
         rolling = true
         won = nil
         roll = 50
@@ -725,9 +737,21 @@ struct PlinkoGame: View {
     private func drop() {
         guard balls.count < 10, Economy.shared.bet(bet, game: "Plinko") else { return }
         hapticTap()
-        let ball = Ball(path: (0..<rows).map { _ in Bool.random(using: &secureRandom) }, start: Date())
-        let stake = bet
         let table = risk.table
+        let n = rows
+        let roll = { (0..<n).map { _ in Bool.random(using: &secureRandom) } }
+        var path = roll()
+        // house luck: a ball heading for a losing slot sometimes gets dropped again
+        if table[path.filter { $0 }.count] <= 1 {
+            var pWin = 0.0, c = 1.0
+            for k in 0...n {
+                if table[k] > 1 { pWin += c / pow(2, Double(n)) }
+                c = c * Double(n - k) / Double(k + 1)
+            }
+            if Luck.retry(pWin) { path = roll() }
+        }
+        let ball = Ball(path: path, start: Date())
+        let stake = bet
         balls.append(ball)
         Task {
             await delay(dropTime)
@@ -1040,6 +1064,8 @@ struct ShellGame: View {
 
     private func choose(_ cup: Int) {
         guard phase == .choosing else { return }
+        // house luck: sometimes the döner was under your cup after all (the cups are closed)
+        if cup != doner, Luck.rescue(1.0 / 3) { doner = cup }
         let win = cup == doner
         withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
             lifted = [cup]
@@ -1161,7 +1187,7 @@ struct HotPotatoGame: View {
         guard Economy.shared.bet(bet, game: "Hot potato") else { return }
         stake = bet
         let u = Double.random(in: 0..<1, using: &secureRandom)
-        boomAt = max(1, (0.96 / (1 - u) * 100).rounded(.down) / 100)
+        boomAt = max(1, (0.96 * Luck.winBoost / (1 - u) * 100).rounded(.down) / 100)   // + house luck
         zoranAt = Double.random(in: 1.2...4, using: &secureRandom)
         zoranThrew = false
         current = 1
@@ -1337,7 +1363,13 @@ struct MultiplierWheelGame: View {
         let stake = bet
         let values = MultiplierWheelData.values
         let seg = 360 / Double(values.count)
-        let i = Int.random(in: 0..<values.count, using: &secureRandom)
+        var i = Int.random(in: 0..<values.count, using: &secureRandom)
+        // house luck (negative values are the ⭐ bonus, always a win)
+        let isWin: (Double) -> Bool = { $0 < 0 || $0 > 1 }
+        if !isWin(values[i]) {
+            let pWin = Double(values.filter(isWin).count) / Double(values.count)
+            if Luck.retry(pWin) { i = Int.random(in: 0..<values.count, using: &secureRandom) }
+        }
         let jitter = Double.random(in: -seg * 0.35...seg * 0.35, using: &secureRandom)
         var desired = (360 - (Double(i) + 0.5) * seg + jitter).truncatingRemainder(dividingBy: 360)
         if desired < 0 { desired += 360 }
@@ -1515,7 +1547,7 @@ struct CoinPusherGame: View {
         guard !busy, Economy.shared.bet(cost, game: "Coin pusher") else { return }
         busy = true
         hapticTap()
-        let prize = Int.random(in: 0..<40, using: &secureRandom) == 0
+        let prize = Luck.win(1.0 / 40)   // house luck
         let coin = PusherCoin(x: min(0.86, max(0.14, x + Double.random(in: -0.03...0.03, using: &secureRandom))), y: 0.02, prize: prize)
         withAnimation(.easeOut(duration: 0.3)) { coins.append(coin) }
         Task {
@@ -1535,7 +1567,7 @@ struct CoinPusherGame: View {
             var gutter = 0
             for c in falling {
                 // some slide off the sides into the gutter
-                if c.x < 0.1 || c.x > 0.9 || Int.random(in: 0..<5, using: &secureRandom) == 0 {
+                if c.x < 0.1 || c.x > 0.9 || !Luck.win(0.8) {   // house luck: fewer lost to the gutter
                     gutter += 1
                 } else {
                     value += c.prize ? prizePay : cost

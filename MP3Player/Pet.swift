@@ -229,7 +229,7 @@ final class PetStore: ObservableObject {
     }
 
     func callBack() -> Bool {
-        guard p.ranAway, Economy.shared.spend(300, .pet, "Bring \(p.name) home") else { return false }
+        guard p.ranAway, Economy.shared.spend(345, .pet, "Bring \(p.name) home") else { return false }
         p.ranAway = false
         p.hunger = 60; p.fun = 60; p.energy = 60; p.hygiene = 60; p.health = 60
         p.poops = []
@@ -475,7 +475,7 @@ struct PetView: View {
                 Button { _ = pet.callBack() } label: {
                     HStack(spacing: 6) {
                         Text("Bring \(pet.p.name) home")
-                        CoinAmount(amount: 300, size: 14)
+                        CoinAmount(amount: 345, size: 14)
                     }
                     .font(.headline)
                     .padding(.horizontal, 20)

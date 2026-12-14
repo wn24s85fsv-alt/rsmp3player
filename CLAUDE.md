@@ -122,6 +122,11 @@ CI details:
   (`Shop.items`), `BetBar`, `CoinAmount`, level-up card.
   - Persisted in `economy.json`.
   - Gambling games call `bet()`, then `payout()` or `lost()`.
+  - `Luck` (v7.7): `payout` adds 5 % to wins. Each game makes its win chance ~10 % higher with `Luck.win(p)`,
+    `Luck.retry(p)` (roll a losing round once more) or `Luck.rescue(p)` (turn a hidden loss into a win).
+    New gambling games must use these too.
+  - `Prices.up()` adds 15 % to everything you buy: `ShopItem.price` / `PropertyType.price` are computed from
+    `basePrice`. XP gains are ×0.6 (`Economy.xpRate`); levels come from total XP, so never change `xpNeeded`.
   - Normal games call `earn(…, .games, …)` and `played()`.
   - The `Saved` struct uses synthesized Codable. **Never add non-optional fields to a saved struct that already
     exists**, or old saves stop decoding and get reset. Use optionals or a new store.

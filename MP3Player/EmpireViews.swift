@@ -678,7 +678,7 @@ struct HeistView: View {
 
     struct Bag: Identifiable { let id = UUID(); let x: CGFloat; let y: CGFloat; let value: Int }
 
-    private func crewCost(_ base: Int) -> Int { base * (target.id == "bank" ? 1 : (target.id == "villa" ? 3 : 10)) }
+    private func crewCost(_ base: Int) -> Int { Prices.up(base * (target.id == "bank" ? 1 : (target.id == "villa" ? 3 : 10))) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {

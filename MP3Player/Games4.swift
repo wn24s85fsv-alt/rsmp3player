@@ -690,7 +690,7 @@ struct DoubleOrNothingGame: View {
             }
             withAnimation(.spring(response: 0.2, dampingFraction: 0.5)) { shake = 0 }
 
-            if Bool.random(using: &secureRandom) {
+            if Luck.win(0.5) {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
                     value *= 2
