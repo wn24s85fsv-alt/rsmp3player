@@ -26,6 +26,9 @@ jobs:
       PROVISION_BASE64: ${{ secrets.PROVISION_BASE64 }}
       PROVISION_EXT_BASE64: ${{ secrets.PROVISION_EXT_BASE64 }}
       BUNDLE_ID_OVERRIDE: ${{ vars.BUNDLE_ID }}
+      IPAD_P12_BASE64: ${{ secrets.IPAD_P12_BASE64 }}
+      IPAD_P12_PASSWORD: ${{ secrets.IPAD_P12_PASSWORD }}
+      IPAD_PROVISION_BASE64: ${{ secrets.IPAD_PROVISION_BASE64 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -221,6 +224,95 @@ jobs:
           </body>
           EOF
           cat site/version.json
+
+      - name: iPad copy (only if the IPAD_ secrets are present)
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          if [ -z "$IPAD_P12_BASE64" ] || [ -z "$IPAD_PROVISION_BASE64" ]; then
+            echo "No iPad secrets: skipping the iPad copy."
+            exit 0
+          fi
+          OWNER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          BASE="https://$OWNER.github.io/${GITHUB_REPOSITORY#*/}/ipad"
+          BUILD=${{ github.run_number }}
+          T="$RUNNER_TEMP/ipad"; mkdir -p "$T"
+
+          # Certificate → its own temporary keychain
+          printf '%s' "$IPAD_P12_BASE64" | tr -d ' \r\n' | base64 --decode > "$T/cert.p12"
+          OSSL="$(brew --prefix openssl@3 2>/dev/null)/bin/openssl"; [ -x "$OSSL" ] || OSSL=openssl
+          if ! "$OSSL" pkcs12 -in "$T/cert.p12" -passin env:IPAD_P12_PASSWORD -nodes -out "$T/cert.pem" 2>/dev/null; then
+            "$OSSL" pkcs12 -legacy -in "$T/cert.p12" -passin env:IPAD_P12_PASSWORD -nodes -out "$T/cert.pem" \
+              || { echo "::error::Could not open the iPad .p12 (wrong IPAD_P12_PASSWORD?)"; exit 1; }
+          fi
+          grep -q "PRIVATE KEY" "$T/cert.pem" || { echo "::error::The iPad .p12 has no private key in it."; exit 1; }
+          HASH=$("$OSSL" x509 -in "$T/cert.pem" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d ':')
+          KC="$T/ipad.keychain-db"; KC_PW=$(uuidgen)
+          "$OSSL" pkcs12 -export -in "$T/cert.pem" -out "$T/classic.p12" \
+            -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -passout pass:"$KC_PW"
+          rm -f "$T/cert.pem"
+          security create-keychain -p "$KC_PW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KC_PW" "$KC"
+          security import "$T/classic.p12" -P "$KC_PW" -A -t cert -f pkcs12 -k "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KC" > /dev/null
+
+          # Profile → bundle ID + entitlements
+          printf '%s' "$IPAD_PROVISION_BASE64" | tr -d ' \r\n' | base64 --decode > "$T/profile.mobileprovision"
+          security cms -D -i "$T/profile.mobileprovision" > "$T/profile.plist"
+          TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$T/profile.plist")
+          APPID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$T/profile.plist")
+          BUNDLE="${APPID#*.}"
+          if [[ "$BUNDLE" == *"*"* ]]; then BUNDLE="com.$(echo "$TEAM" | tr "[:upper:]" "[:lower:]").rsmp3player"; fi
+          /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$T/profile.plist" > "$T/entitlements.plist"
+          /usr/libexec/PlistBuddy -c "Set :application-identifier $TEAM.$BUNDLE" "$T/entitlements.plist"
+          echo "iPad copy: signing as $BUNDLE (team $TEAM)"
+
+          # Same app, own bundle ID and own update link
+          mkdir -p "$T/Payload"
+          cp -R build/Release-iphoneos/MP3Player.app "$T/Payload/"
+          APP="$T/Payload/MP3Player.app"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :UpdateBaseURL $BASE" "$APP/Info.plist"
+          cp "$T/profile.mobileprovision" "$APP/embedded.mobileprovision"
+          if [ -d "$APP/Frameworks" ]; then
+            for fw in "$APP"/Frameworks/*; do codesign --force --sign "$HASH" --keychain "$KC" --timestamp=none "$fw"; done
+          fi
+          codesign --force --sign "$HASH" --keychain "$KC" --entitlements "$T/entitlements.plist" --timestamp=none "$APP"
+          codesign --verify --verbose "$APP"
+          (cd "$T" && zip -qry MP3Player.ipa Payload)
+
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
+          mkdir -p site/ipad
+          cp "$T/MP3Player.ipa" site/ipad/
+          cat > site/ipad/manifest.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>items</key><array><dict>
+            <key>assets</key><array><dict>
+              <key>kind</key><string>software-package</string>
+              <key>url</key><string>$BASE/MP3Player.ipa?b=$BUILD</string>
+            </dict></array>
+            <key>metadata</key><dict>
+              <key>bundle-identifier</key><string>$BUNDLE</string>
+              <key>bundle-version</key><string>$VERSION</string>
+              <key>kind</key><string>software</string>
+              <key>title</key><string>RSMP3</string>
+            </dict>
+          </dict></array></dict></plist>
+          EOF
+          echo "{\"build\": $BUILD, \"version\": \"$VERSION\"}" > site/ipad/version.json
+          ENC=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$BASE/manifest.plist")
+          cat > site/ipad/index.html <<EOF
+          <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>RSMP3 iPad</title>
+          <body style="font-family:-apple-system;background:#000;color:#fff;text-align:center;padding:80px 20px">
+          <h2>RSMP3 $VERSION for iPad (Build $BUILD)</h2>
+          <p><a style="color:#fff;font-size:20px" href="itms-services://?action=download-manifest&url=$ENC">Install</a></p>
+          </body>
+          EOF
+          security delete-keychain "$KC" || true
+          echo "iPad copy ready: $BASE/"
 
       - uses: actions/upload-pages-artifact@v3
         if: steps.signing.outputs.signed == 'true'
