@@ -336,6 +336,15 @@ private struct GlassColorPicker: View {
             Divider().opacity(0.4)
             Text("Glass color").font(.subheadline.weight(.semibold))
 
+            Toggle(isOn: $themes.autoGlass.animation(.easeInOut(duration: 0.4))) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Color from cover").font(.subheadline)
+                    Text("The glass takes the color of the song that's playing.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             LazyVGrid(columns: columns, spacing: 10) {
                 // No tint
                 swatch(selected: themes.glassTintHex == nil) {
@@ -384,7 +393,11 @@ private struct GlassColorPicker: View {
         }
         .padding(16)
         .onAppear { hexInput = themes.glassTintHex ?? "" }
-        .onChange(of: themes.glassTintHex) { _, hex in hexInput = hex ?? "" }
+        .onChange(of: themes.glassTintHex) { _, hex in
+            hexInput = hex ?? ""
+            // picking a colour by hand switches "Color from cover" off
+            if themes.autoGlass { themes.autoGlass = false }
+        }
     }
 
     private func applyHex() {

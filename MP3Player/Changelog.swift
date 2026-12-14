@@ -13,6 +13,11 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "6.5", date: "Dec 14, 2026",
+            new: ["Search: pull the home screen down to find any song, artist or playlist",
+                  "Color from cover: Liquid Glass takes the colour of the song that's playing (Themes › Glass color)",
+                  "Animated covers: put \"Song.mp4\" next to \"Song.mp3\" and it loops as the cover in the player"],
+            removed: ["Pull to refresh on the home screen (the library still refreshes every time you open the app)"]),
         ChangelogEntry(version: "6.4", date: "Dec 14, 2026",
             new: ["Real iPad app: fills the whole screen and turns with the iPad"],
             changed: ["Home shows more playlist covers per row on bigger screens",

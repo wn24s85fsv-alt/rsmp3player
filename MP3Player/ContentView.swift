@@ -14,11 +14,13 @@ struct ContentView: View {
     @State private var showFun = false
     @State private var funIntro = false
     @State private var knockoutBlur: CGFloat = 0
+    @State private var showSearch = false
 
     var body: some View {
         ZStack {
             NavigationStack(path: $path) {
-                HomeView(onHold: openStats, onTripleTap: startFun, onWrapped: { showWrapped = true }) { playlist in
+                HomeView(onHold: openStats, onTripleTap: startFun, onWrapped: { showWrapped = true },
+                         onSearch: openSearch) { playlist in
                     // a 3-second hold that started on a cover shouldn't also open it
                     guard Date().timeIntervalSince(lastHold) > 1 else { return }
                     path.append(playlist)
@@ -36,7 +38,7 @@ struct ContentView: View {
             .simultaneousGesture(
                 DragGesture(minimumDistance: 25)
                     .onEnded { g in
-                        guard path.isEmpty,
+                        guard path.isEmpty, !showSearch,
                               g.translation.width > 90,
                               abs(g.translation.height) < g.translation.width * 0.6 else { return }
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -46,6 +48,15 @@ struct ContentView: View {
             .blur(radius: showWelcome ? 24 : knockoutBlur)
             .opacity(showFun ? 0 : 1)
             .allowsHitTesting(!showWelcome && !showFun && !funIntro)
+
+            if showSearch {
+                HomeSearch(onClose: closeSearch) { playlist in
+                    closeSearch()
+                    path.append(playlist)
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(1)
+            }
 
             if showFun {
                 FunView {
@@ -84,6 +95,17 @@ struct ContentView: View {
         }
     }
 
+    /// Pull the home screen down to search.
+    private func openSearch() {
+        guard path.isEmpty, !showSearch, !showWelcome, !showFun, !funIntro else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showSearch = true }
+    }
+
+    private func closeSearch() {
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) { showSearch = false }
+    }
+
     /// Hidden fun screen: triple-tap the home screen.
     private func startFun() {
         guard !showWelcome, !funIntro, !showFun, !showSettings, !showPlayer, !showStats else { return }
@@ -118,7 +140,9 @@ struct HomeView: View {
     let onHold: () -> Void
     let onTripleTap: () -> Void
     let onWrapped: () -> Void
+    let onSearch: () -> Void
     let onOpen: (Playlist) -> Void
+    @State private var pullArmed = true
 
     // 2 columns on iPhone, more on the wider iPad screen
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 280), spacing: 16)]
@@ -136,8 +160,24 @@ struct HomeView: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
+                .background(alignment: .top) {
+                    GeometryReader { g in
+                        Color.clear.preference(key: PullOffsetKey.self,
+                                               value: g.frame(in: .named("homeScroll")).minY)
+                    }
+                }
             }
-            .refreshable { player.reload() }
+            .coordinateSpace(name: "homeScroll")
+            .scrollBounceBehavior(.always)
+            .onPreferenceChange(PullOffsetKey.self) { y in
+                // pull down past ~80 pt → search; re-arm once it springs back
+                if y > 80, pullArmed {
+                    pullArmed = false
+                    onSearch()
+                } else if y < 8 {
+                    pullArmed = true
+                }
+            }
         }
         .contentShape(Rectangle())
         .overlay(alignment: .topTrailing) {

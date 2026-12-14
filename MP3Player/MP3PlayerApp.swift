@@ -29,6 +29,7 @@ struct MP3PlayerApp: App {
                 .environmentObject(player.separator)
                 .preferredColorScheme(.dark)
                 .tint(.white)
+                .onReceive(player.$artwork) { themes.updateCoverTint(from: $0) }
         }
     }
 }

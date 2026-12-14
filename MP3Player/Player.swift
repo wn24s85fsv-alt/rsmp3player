@@ -41,7 +41,11 @@ final class Player: NSObject, ObservableObject {
     @Published private(set) var playlists: [Playlist] = []
 
     // Now playing
-    @Published private(set) var current: Track?
+    @Published private(set) var current: Track? {
+        didSet { if current != oldValue { animatedCover = current.flatMap(Self.animatedCoverURL(for:)) } }
+    }
+    /// "Song.mp4" next to "Song.mp3": a short looping video shown as the cover.
+    @Published private(set) var animatedCover: URL?
     @Published private(set) var currentPlaylist: Playlist?
     @Published private(set) var title = ""
     @Published private(set) var artist: String?
@@ -58,6 +62,16 @@ final class Player: NSObject, ObservableObject {
 
     static let audioExtensions: Set<String> = ["mp3", "m4a", "aac", "wav", "aiff", "aif", "flac", "caf"]
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "webp"]
+    static let videoExtensions = ["mp4", "MP4", "Mp4", "mov", "MOV", "m4v", "M4V"]
+
+    static func animatedCoverURL(for track: Track) -> URL? {
+        let base = track.url.deletingPathExtension()
+        for ext in videoExtensions {
+            let url = base.appendingPathExtension(ext)
+            if FileManager.default.fileExists(atPath: url.path) { return url }
+        }
+        return nil
+    }
 
     // Audio engine:
     // two decks (crossfade) → deck mixer → leveling boost → speed → 10-band EQ → reverb → limiter → output

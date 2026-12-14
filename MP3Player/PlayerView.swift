@@ -31,6 +31,8 @@ struct PlayerView: View {
                     Group {
                         if player.settings.vinyl {
                             VinylView(image: player.artwork, playing: player.isPlaying)
+                        } else if let video = player.animatedCover {
+                            AnimatedCover(url: video, playing: player.isPlaying, cornerRadius: 24)
                         } else {
                             ArtworkView(image: player.artwork, cornerRadius: 24)
                         }

@@ -26,7 +26,35 @@ final class ThemeStore: ObservableObject {
         didSet { UserDefaults.standard.set(glassTintHex, forKey: "glassTint") }
     }
 
-    var glassTint: Color? { glassTintHex.flatMap { Color(hex: $0) } }
+    /// Glass takes its colour from the playing song's cover.
+    @Published var autoGlass: Bool {
+        didSet {
+            UserDefaults.standard.set(autoGlass, forKey: "glassAuto")
+            if autoGlass { updateCoverTint(from: lastArtwork) }
+        }
+    }
+    @Published private(set) var coverTint: Color?
+    private var lastArtwork: UIImage?
+    private var tintTask: Task<Void, Never>?
+
+    var glassTint: Color? {
+        if autoGlass, let coverTint { return coverTint }
+        return glassTintHex.flatMap { Color(hex: $0) }
+    }
+
+    func updateCoverTint(from image: UIImage?) {
+        lastArtwork = image
+        tintTask?.cancel()
+        guard autoGlass, let image else {
+            withAnimation(.easeInOut(duration: 0.6)) { coverTint = nil }
+            return
+        }
+        tintTask = Task {
+            let color = await Task.detached(priority: .utility) { ImageTools.dominantColor(of: image) }.value
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.8)) { coverTint = color.map(Color.init(uiColor:)) }
+        }
+    }
     /// Tint used for surfaces in the current theme.
     var surfaceTint: Color? { theme == .liquidGlass ? glassTint : nil }
 
@@ -47,6 +75,7 @@ final class ThemeStore: ObservableObject {
         theme = AppTheme(rawValue: UserDefaults.standard.string(forKey: "theme") ?? "") ?? .oled
         backgroundImage = UIImage(contentsOfFile: backgroundURL.path)
         glassTintHex = UserDefaults.standard.string(forKey: "glassTint")
+        autoGlass = UserDefaults.standard.bool(forKey: "glassAuto")
     }
 
     /// Accepts "CF6B55", "#cf6b55" or "F65". Returns false if it isn't a valid hex colour.
@@ -207,6 +236,50 @@ extension Color {
 }
 
 enum ImageTools {
+    /// The cover's main colour, made bright and saturated enough to show as a glass tint.
+    static func dominantColor(of image: UIImage) -> UIColor? {
+        guard let cg = image.cgImage else { return nil }
+        let side = 32
+        var px = [UInt8](repeating: 0, count: side * side * 4)
+        guard let ctx = CGContext(data: &px, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.interpolationQuality = .medium
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
+
+        // 12 hue buckets, weighted by how colourful each pixel is
+        var weight = [Double](repeating: 0, count: 12)
+        var sums = [(Double, Double, Double)](repeating: (0, 0, 0), count: 12)
+        var all = (0.0, 0.0, 0.0)
+        for i in stride(from: 0, to: px.count, by: 4) {
+            let r = Double(px[i]) / 255, g = Double(px[i + 1]) / 255, b = Double(px[i + 2]) / 255
+            all.0 += r; all.1 += g; all.2 += b
+            let mx = max(r, g, b), mn = min(r, g, b), d = mx - mn
+            guard mx > 0.15, d > 0.08 else { continue }
+            let s = d / mx
+            var h: Double
+            if mx == r { h = (g - b) / d } else if mx == g { h = (b - r) / d + 2 } else { h = (r - g) / d + 4 }
+            h = (h / 6).truncatingRemainder(dividingBy: 1); if h < 0 { h += 1 }
+            let k = min(11, Int(h * 12))
+            let w = s * mx
+            weight[k] += w
+            sums[k].0 += r * w; sums[k].1 += g * w; sums[k].2 += b * w
+        }
+        let color: UIColor
+        if let best = weight.indices.max(by: { weight[$0] < weight[$1] }), weight[best] > 4 {
+            let w = weight[best]
+            color = UIColor(red: sums[best].0 / w, green: sums[best].1 / w, blue: sums[best].2 / w, alpha: 1)
+        } else {
+            let n = Double(side * side)
+            color = UIColor(red: all.0 / n, green: all.1 / n, blue: all.2 / n, alpha: 1)
+        }
+        var h: CGFloat = 0, s: CGFloat = 0, v: CGFloat = 0, a: CGFloat = 0
+        color.getHue(&h, saturation: &s, brightness: &v, alpha: &a)
+        if s > 0.12 { s = min(max(s, 0.45), 0.9) }
+        v = min(max(v, 0.55), 0.9)
+        return UIColor(hue: h, saturation: s, brightness: v, alpha: 1)
+    }
+
     static func downsample(url: URL, maxPixel: CGFloat) -> UIImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
         else { return nil }
