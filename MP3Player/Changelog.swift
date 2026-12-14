@@ -13,6 +13,11 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "6.6.1", date: "Dec 14, 2026",
+            new: [],
+            changed: ["Snake glides smoothly between cells instead of jumping",
+                      "Snake reacts while you're still swiping (no more waiting for your finger to lift)",
+                      "Snake goes through walls and comes out the other side; only biting yourself ends the game"]),
         ChangelogEntry(version: "6.6", date: "Dec 14, 2026",
             new: ["Döner Clicker: 12 buildings, 74 upgrades, golden döner, 70+ trophies, news ticker and selling your empire for golden spits",
                   "Snake: ♿ eats 🥙, swipe to steer",

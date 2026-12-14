@@ -32,7 +32,10 @@ struct SnakeGame: View {
     @State private var score = 0
     @State private var phase = Phase.ready
     @State private var loop: Task<Void, Never>?
-    @State private var foodPop = false
+    @State private var prevSnake: [P] = []
+    @State private var lastStep = Date()
+    @State private var stepInterval = 0.14
+    @State private var dragAnchor: CGPoint?
     @AppStorage("snake.best") private var best = 0
 
     var body: some View {
@@ -57,12 +60,16 @@ struct SnakeGame: View {
         }
         .contentShape(Rectangle())
         .gesture(
-            DragGesture(minimumDistance: 12)
-                .onEnded { g in
-                    let dx = g.translation.width, dy = g.translation.height
+            DragGesture(minimumDistance: 0)
+                .onChanged { g in
+                    let anchor = dragAnchor ?? g.startLocation
+                    let dx = g.location.x - anchor.x, dy = g.location.y - anchor.y
+                    guard max(abs(dx), abs(dy)) > 16 else { return }
                     let d: Dir = abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
                     turn(d)
+                    dragAnchor = g.location   // keep swiping without lifting the finger
                 }
+                .onEnded { _ in dragAnchor = nil }
         )
         .onAppear(perform: reset)
         .onDisappear(perform: stop)
@@ -86,26 +93,14 @@ struct SnakeGame: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
-                // body
-                ForEach(Array(snake.enumerated().dropFirst()), id: \.offset) { i, p in
-                    RoundedRectangle(cornerRadius: cell * 0.3, style: .continuous)
-                        .fill(Color(red: 0.16, green: 0.42, blue: 0.86)
-                            .opacity(max(0.45, 1 - Double(i) / Double(max(snake.count, 1)) * 0.55)))
-                        .frame(width: cell * 0.86, height: cell * 0.86)
-                        .position(x: (CGFloat(p.x) + 0.5) * cell, y: (CGFloat(p.y) + 0.5) * cell)
+                // smooth: everything glides between cells, drawn 60–120× a second
+                TimelineView(.animation) { timeline in
+                    Canvas { ctx, _ in
+                        draw(in: &ctx, cell: cell, now: timeline.date)
+                    }
                 }
-                // food
-                Text("🥙")
-                    .font(.system(size: cell * 0.85))
-                    .scaleEffect(foodPop ? 1.15 : 0.9)
-                    .position(x: (CGFloat(food.x) + 0.5) * cell, y: (CGFloat(food.y) + 0.5) * cell)
-                // head
-                if let head = snake.first {
-                    Text("♿")
-                        .font(.system(size: cell * 0.95))
-                        .scaleEffect(x: dir == .left ? -1 : 1, y: 1)
-                        .position(x: (CGFloat(head.x) + 0.5) * cell, y: (CGFloat(head.y) + 0.5) * cell)
-                }
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .allowsHitTesting(false)
 
                 if phase != .running {
                     VStack(spacing: 14) {
@@ -119,7 +114,7 @@ struct SnakeGame: View {
                         } else {
                             Text("swipe to start")
                                 .font(.system(size: 24, weight: .semibold, design: .rounded))
-                            Text("eat the döner, don't hit the walls or yourself")
+                            Text("eat the döner, go through the walls, don't bite yourself")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -133,15 +128,47 @@ struct SnakeGame: View {
             .frame(width: w, height: h)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { foodPop = true }
+    }
+
+    private func draw(in ctx: inout GraphicsContext, cell: CGFloat, now: Date) {
+        let t = phase == .running ? min(1, max(0, now.timeIntervalSince(lastStep) / stepInterval)) : 1
+        func center(_ i: Int) -> CGPoint {
+            let cur = snake[i]
+            var from = i < prevSnake.count ? prevSnake[i] : (prevSnake.last ?? cur)
+            // wrapped through a wall: slide in from the opposite edge
+            if cur.x - from.x > 1 { from.x += cols } else if from.x - cur.x > 1 { from.x -= cols }
+            if cur.y - from.y > 1 { from.y += rows } else if from.y - cur.y > 1 { from.y -= rows }
+            let x = CGFloat(from.x) + CGFloat(cur.x - from.x) * t
+            let y = CGFloat(from.y) + CGFloat(cur.y - from.y) * t
+            return CGPoint(x: (x + 0.5) * cell, y: (y + 0.5) * cell)
         }
+
+        // food, gently pulsing
+        let pulse = 0.9 + 0.12 * sin(now.timeIntervalSinceReferenceDate * 5)
+        let food = ctx.resolve(Text("🥙").font(.system(size: cell * 0.85 * pulse)))
+        ctx.draw(food, at: CGPoint(x: (CGFloat(self.food.x) + 0.5) * cell, y: (CGFloat(self.food.y) + 0.5) * cell))
+
+        guard !snake.isEmpty else { return }
+        let blue = Color(red: 0.16, green: 0.42, blue: 0.86)
+        let size = cell * 0.86
+        for i in stride(from: snake.count - 1, through: 1, by: -1) {
+            let c = center(i)
+            let rect = CGRect(x: c.x - size / 2, y: c.y - size / 2, width: size, height: size)
+            let fade = max(0.45, 1 - Double(i) / Double(snake.count) * 0.55)
+            ctx.fill(Path(roundedRect: rect, cornerRadius: cell * 0.3), with: .color(blue.opacity(fade)))
+        }
+        let head = center(0)
+        var h = ctx
+        h.translateBy(x: head.x, y: head.y)
+        if dir == .left { h.scaleBy(x: -1, y: 1) }
+        h.draw(h.resolve(Text("♿").font(.system(size: cell * 0.95))), at: .zero)
     }
 
     private func reset() {
         stop()
         let mid = rows / 2
         snake = [P(x: 5, y: mid), P(x: 4, y: mid), P(x: 3, y: mid)]
+        prevSnake = snake
         dir = .right
         queued = []
         score = 0
@@ -162,14 +189,18 @@ struct SnakeGame: View {
     private func start() {
         loop?.cancel()
         loop = Task { @MainActor in
+            lastStep = Date()
+            stepInterval = interval
             while !Task.isCancelled && phase == .running {
-                let interval = max(0.07, 0.16 - Double(score) * 0.003)
-                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+                let wait = lastStep.addingTimeInterval(stepInterval).timeIntervalSinceNow
+                if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
                 if Task.isCancelled { break }
                 step()
             }
         }
     }
+
+    private var interval: Double { max(0.065, 0.14 - Double(score) * 0.0025) }
 
     private func stop() {
         loop?.cancel()
@@ -179,13 +210,17 @@ struct SnakeGame: View {
     private func step() {
         if !queued.isEmpty { dir = queued.removeFirst() }
         guard let head = snake.first else { return }
-        let next = P(x: head.x + dir.delta.0, y: head.y + dir.delta.1)
+        let next = P(x: (head.x + dir.delta.0 + cols) % cols,
+                     y: (head.y + dir.delta.1 + rows) % rows)
         let eats = next == food
         let bodyToCheck = eats ? snake : Array(snake.dropLast())
-        if next.x < 0 || next.y < 0 || next.x >= cols || next.y >= rows || bodyToCheck.contains(next) {
+        if bodyToCheck.contains(next) {
             die()
             return
         }
+        prevSnake = snake
+        lastStep = Date()
+        stepInterval = interval
         snake.insert(next, at: 0)
         if eats {
             withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) { score += 1 }
