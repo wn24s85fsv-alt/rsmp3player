@@ -4,8 +4,11 @@ import SwiftUI
 struct FunView: View {
     let onBack: () -> Void
 
-    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe, doner, snake, fortune }
+    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe, doner, snake, fortune, wallet, shop, profile, pet, boss, diary }
     @State private var game: Game?
+    @State private var shopStart = ShopCategory.pet
+    @State private var shopReturn: Game?
+    @ObservedObject private var eco = Economy.shared
 
     private let columns = Array(repeating: GridItem(.fixed(100), spacing: 18), count: 3)
 
@@ -44,6 +47,39 @@ struct FunView: View {
                 SnakeGame { open(nil) }.transition(.opacity)
             case .fortune?:
                 FortuneCookieGame { open(nil) }.transition(.opacity)
+            case .wallet?:
+                WalletView { open(nil) }.transition(.opacity)
+            case .shop?:
+                ShopView(onBack: { open(shopReturn); shopReturn = nil }, start: shopStart).transition(.opacity)
+            case .profile?:
+                ProfileView { open(nil) }.transition(.opacity)
+            case .pet?:
+                PetView(onBack: { open(nil) }, onShop: { openShop(.pet, from: .pet) }).transition(.opacity)
+            case .boss?:
+                BossLobbyView(onBack: { open(nil) }, onShop: { openShop(.boss, from: .boss) }).transition(.opacity)
+            case .diary?:
+                DiaryView { open(nil) }.transition(.opacity)
+            }
+        }
+        .overlay { EconomyOverlay() }
+    }
+
+    private func openShop(_ category: ShopCategory, from: Game?) {
+        shopStart = category
+        shopReturn = from
+        open(.shop)
+    }
+
+    private func appTile(_ emoji: String, _ label: String, badge: Bool = false, action: @escaping () -> Void) -> some View {
+        GameTile(action: action) {
+            VStack(spacing: 4) {
+                Text(emoji).font(.system(size: 38))
+                Text(label).font(.system(size: 12, weight: .semibold, design: .rounded))
+            }
+            .overlay(alignment: .topTrailing) {
+                if badge {
+                    Circle().fill(Color.red).frame(width: 12, height: 12).offset(x: 16, y: -6)
+                }
             }
         }
     }
@@ -62,9 +98,46 @@ struct FunView: View {
     private var hub: some View {
         ZStack(alignment: .topLeading) {
             ThemeBackground()
-            VStack(alignment: .leading, spacing: 28) {
-                BackArrow(action: onBack)
+            VStack(alignment: .leading, spacing: 20) {
+                HStack {
+                    BackArrow(action: onBack)
+                    Spacer()
+                    Button { open(.profile) } label: {
+                        HStack(spacing: 6) {
+                            Text("\(eco.rank.emoji) \(eco.level)").font(.system(size: 15, weight: .heavy, design: .rounded))
+                            Divider().frame(height: 16)
+                            CoinAmount(amount: eco.balance, size: 15)
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(height: 40)
+                        .themedSurface(cornerRadius: 20)
+                    }
+                    .buttonStyle(PlopButtonStyle())
+                }
                 ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 12) {
+                Text("apps").font(.system(size: 15, weight: .light, design: .serif)).italic().foregroundStyle(.secondary)
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
+                    GameTile { open(.wallet) } content: {
+                        VStack(spacing: 4) {
+                            CoinIcon(size: 44)
+                            Text("Wallet").font(.system(size: 12, weight: .semibold, design: .rounded))
+                        }
+                        .overlay(alignment: .topTrailing) {
+                            if eco.canClaimDaily {
+                                Circle().fill(Color.red).frame(width: 12, height: 12).offset(x: 16, y: -6)
+                            }
+                        }
+                    }
+                    appTile("🛍️", "Shop") { openShop(.pet, from: nil) }
+                    appTile("⭐", "Level \(eco.level)") { open(.profile) }
+                    appTile("🦊", PetStore.shared.p.name, badge: PetStore.shared.mood < 30 || PetStore.shared.p.ranAway) { open(.pet) }
+                    appTile("🧅", "Boss") { open(.boss) }
+                    appTile("📔", "Diary") { open(.diary) }
+                }
+                .frame(maxWidth: .infinity)
+                Text("games").font(.system(size: 15, weight: .light, design: .serif)).italic().foregroundStyle(.secondary)
+                    .padding(.top, 8)
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
                     GameTile { open(.number) } content: {
                         Text("123").font(.system(size: 30, weight: .bold, design: .rounded))
@@ -164,6 +237,7 @@ struct FunView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 30)
+                }
                 }
             }
             .padding(.horizontal, 16)

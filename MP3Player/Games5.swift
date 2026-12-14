@@ -24,6 +24,8 @@ struct SnakeGame: View {
 
     private let cols = 15
     private let rows = 21
+    private var headEmoji: String { Economy.shared.skin(.snakeHead, default: "♿") }
+    private var foodEmoji: String { Economy.shared.skin(.snakeFood, default: "🥙") }
 
     @State private var snake: [P] = []
     @State private var dir = Dir.right
@@ -108,7 +110,8 @@ struct SnakeGame: View {
                             Text("you crashed.")
                                 .font(.system(size: 30, weight: .bold, design: .rounded))
                                 .foregroundStyle(.red)
-                            Text("\(score) döner eaten").foregroundStyle(.secondary)
+                            Text("\(score) eaten").foregroundStyle(.secondary)
+                            if score > 0 { CoinAmount(amount: score, size: 16, signed: true) }
                             GameButton(title: "Again", icon: "arrow.counterclockwise") { reset() }
                                 .frame(width: 200)
                         } else {
@@ -145,7 +148,7 @@ struct SnakeGame: View {
 
         // food, gently pulsing
         let pulse = 0.9 + 0.12 * sin(now.timeIntervalSinceReferenceDate * 5)
-        let food = ctx.resolve(Text("🥙").font(.system(size: cell * 0.85 * pulse)))
+        let food = ctx.resolve(Text(foodEmoji).font(.system(size: cell * 0.85 * pulse)))
         ctx.draw(food, at: CGPoint(x: (CGFloat(self.food.x) + 0.5) * cell, y: (CGFloat(self.food.y) + 0.5) * cell))
 
         guard !snake.isEmpty else { return }
@@ -161,7 +164,7 @@ struct SnakeGame: View {
         var h = ctx
         h.translateBy(x: head.x, y: head.y)
         if dir == .left { h.scaleBy(x: -1, y: 1) }
-        h.draw(h.resolve(Text("♿").font(.system(size: cell * 0.95))), at: .zero)
+        h.draw(h.resolve(Text(headEmoji).font(.system(size: cell * 0.95))), at: .zero)
     }
 
     private func reset() {
@@ -235,6 +238,11 @@ struct SnakeGame: View {
         stop()
         UINotificationFeedbackGenerator().notificationOccurred(.error)
         if score > best { best = score }
+        if score > 0 {
+            Economy.shared.earn(score, .games, "Snake (\(score) eaten)")
+            Economy.shared.count("snakeCoins", by: Double(score))
+        }
+        Economy.shared.played("Snake", won: score >= 15)
         withAnimation(.easeInOut(duration: 0.3)) { phase = .dead }
     }
 
@@ -345,7 +353,11 @@ struct FortuneCookieGame: View {
                 }
                 .buttonStyle(PlopButtonStyle())
             }
-            Text("lucky number: \(f.number)")
+            HStack(spacing: 6) {
+                Text("lucky number: \(f.number)")
+                Text("·").foregroundStyle(.black.opacity(0.3))
+                CoinAmount(amount: 25 + f.number, size: 13, signed: true).foregroundStyle(.black)
+            }
                 .font(.system(size: 14, weight: .medium, design: .serif))
                 .foregroundStyle(.red.opacity(0.8))
         }
@@ -378,6 +390,8 @@ struct FortuneCookieGame: View {
         fortune = f
         if let data = try? JSONEncoder().encode(f) { UserDefaults.standard.set(data, forKey: Self.key) }
         withAnimation(.easeOut(duration: 0.5)) { cracking = true }
+        Economy.shared.earn(25 + f.number, .bonus, "Fortune cookie")
+        Economy.shared.addXP(10, "Daily")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) { showSlip = true }

@@ -78,6 +78,7 @@ struct RussianRouletteGame: View {
     @State private var gunOpacity: Double = 1
     @State private var clickText = false
     @State private var busy = false
+    @State private var bet = 50
 
     private let gunWidth: CGFloat = 280
 
@@ -113,7 +114,14 @@ struct RussianRouletteGame: View {
                 .frame(width: gunWidth, height: gunWidth * 0.62)
                 .offset(x: -30)
                 Spacer()
-                Spacer()
+                VStack(spacing: 8) {
+                    BetBar(bet: $bet, disabled: busy)
+                    Text("1 in 6 · survive and win ×1.18 · tap the gun")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
             }
             .frame(maxWidth: .infinity)
 
@@ -125,8 +133,16 @@ struct RussianRouletteGame: View {
 
     private func pull() {
         guard !busy else { return }
+        guard Economy.shared.bet(bet, game: "Russian roulette") else { return }
+        let stake = bet
         busy = true
         let dead = Int.random(in: 0..<6, using: &secureRandom) == 0
+        if dead {
+            Economy.shared.lost(stake)
+        } else {
+            Economy.shared.payout(stake * 118 / 100, bet: stake, game: "Russian roulette")
+            Economy.shared.count("russianSurvived")
+        }
 
         // recoil
         UIImpactFeedbackGenerator(style: dead ? .heavy : .rigid).impactOccurred()
@@ -299,8 +315,8 @@ struct SlotsGame: View {
     @State private var flames: [Flame] = []
     @State private var flamesOn = false
     @State private var flicker = false
-    @State private var forceJackpot = false
-    @State private var secretTaps: [Date] = []
+    @State private var bet = 20
+    @State private var lastWin: Int?
 
     private let cols = 4, rows = 5
 
@@ -322,12 +338,28 @@ struct SlotsGame: View {
 
             Color.white.opacity(flash).ignoresSafeArea().allowsHitTesting(false)
 
-            // Secret: 5 quick taps in the top-right corner rig the next spin
-            Color.clear
-                .frame(width: 90, height: 90)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: secretTap)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            VStack(spacing: 8) {
+                if let lastWin {
+                    Group {
+                        if lastWin > 0 {
+                            CoinAmount(amount: lastWin, size: 22, signed: true)
+                        } else {
+                            Text("no luck.").font(.system(size: 20, weight: .light, design: .serif)).italic()
+                        }
+                    }
+                    .transition(.scale.combined(with: .opacity))
+                }
+                Spacer()
+                BetBar(bet: $bet, disabled: busy)
+                Text("pair ×1.2 · 🍒🍋🍊🍇🍉 ×10 · 🔔 ×15 · ⭐ ×25 · 💎 ×50 · ♿♿♿ ×100")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 70)
+            .padding(.bottom, 20)
+            .opacity(exploded ? 0 : 1)
 
             BackArrow(action: onBack)
                 .padding(.leading, 16)
@@ -367,12 +399,14 @@ struct SlotsGame: View {
 
     private func pull() {
         guard !busy else { return }
+        guard Economy.shared.bet(bet, game: "Slots") else { return }
+        let stake = bet
         busy = true
+        withAnimation(.easeOut(duration: 0.2)) { lastWin = nil }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
         // Decide the outcome up front
-        let jackpot = forceJackpot || Double.random(in: 0..<1, using: &secureRandom) < 1.0 / 220
-        forceJackpot = false
+        let jackpot = Double.random(in: 0..<1, using: &secureRandom) < 1.0 / 220
         var outcome: [String]
         if jackpot {
             outcome = [jackpotSymbol, jackpotSymbol, jackpotSymbol]
@@ -395,6 +429,14 @@ struct SlotsGame: View {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { spinning[i] = false }
             }
 
+            let multiplier = SlotsGame.payout(outcome)
+            let total = Int((Double(stake) * multiplier).rounded(.down))
+            if total > 0 {
+                Economy.shared.payout(total, bet: stake, game: jackpot ? "Slots JACKPOT" : "Slots")
+            } else {
+                Economy.shared.lost(stake)
+            }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { lastWin = total - stake > 0 ? total : 0 }
             if jackpot {
                 await delay(0.6)
                 await explode()
@@ -403,14 +445,19 @@ struct SlotsGame: View {
         }
     }
 
-    private func secretTap() {
-        let now = Date()
-        secretTaps = secretTaps.filter { now.timeIntervalSince($0) < 2.5 } + [now]
-        if secretTaps.count >= 5 {
-            secretTaps = []
-            forceJackpot = true
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+    /// Return as a multiple of the bet (0 = lost).
+    static func payout(_ reels: [String]) -> Double {
+        if reels.allSatisfy({ $0 == reels[0] }) {
+            switch reels[0] {
+            case jackpotSymbol: return 100
+            case "💎": return 50
+            case "⭐": return 25
+            case "🔔": return 15
+            default: return 10
+            }
         }
+        if Set(reels).count == 2 { return 1.2 }
+        return 0
     }
 
     private func explode() async {
@@ -539,6 +586,7 @@ struct MagicMirrorGame: View {
     }
 
     private func ask() {
+        Economy.shared.addXP(1, "Games")
         guard !busy else { return }
         busy = true
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()

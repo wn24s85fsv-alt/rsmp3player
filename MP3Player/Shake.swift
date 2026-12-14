@@ -61,6 +61,34 @@ struct WelcomeOverlay: View {
     @State private var cover: UIImage?
     @State private var coverOpacity = 0.0
 
+    private var introID: String? { Economy.shared.equipped(.intro) }
+
+    private var introFont: Font {
+        switch introID {
+        case "intro.rounded"?: return .system(size: 36, weight: .light, design: .rounded)
+        case "intro.mono"?: return .system(size: 30, weight: .regular, design: .monospaced)
+        case "intro.bold"?: return .system(size: 38, weight: .black, design: .default)
+        case "intro.gold"?: return .system(size: 36, weight: .semibold, design: .serif)
+        case "intro.rainbow"?: return .system(size: 38, weight: .heavy, design: .rounded)
+        default: return .system(size: 34, weight: .light, design: .serif)
+        }
+    }
+
+    private var introItalic: Bool { introID == nil || introID == "intro.gold" }
+
+    private var introStyle: AnyShapeStyle {
+        switch introID {
+        case "intro.gold"?:
+            return AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.9, blue: 0.5), Color(red: 0.8, green: 0.55, blue: 0.1)],
+                                                startPoint: .top, endPoint: .bottom))
+        case "intro.rainbow"?:
+            return AnyShapeStyle(LinearGradient(colors: [.red, .orange, .yellow, .green, .blue, .purple],
+                                                startPoint: .leading, endPoint: .trailing))
+        default:
+            return AnyShapeStyle(Color.white)
+        }
+    }
+
     /// Changes with the time of day (and notices when you've been gone a while).
     static func greeting(now: Date = Date()) -> String {
         let defaults = UserDefaults.standard
@@ -95,10 +123,10 @@ struct WelcomeOverlay: View {
                 .clipped()
             Color.black.opacity(0.35)
             Text(line)
-                .font(.system(size: 34, weight: .light, design: .serif))
-                .italic()
+                .font(introFont)
+                .italic(introItalic)
+                .foregroundStyle(introStyle)
                 .tracking(1.5)
-                .foregroundStyle(.white)
                 .opacity(textOpacity)
                 .scaleEffect(textScale)
         }

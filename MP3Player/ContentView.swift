@@ -16,13 +16,14 @@ struct ContentView: View {
     @State private var knockoutBlur: CGFloat = 0
     @State private var showSearch = false
     @AppStorage("ghostMode") private var ghost = false
-    @State private var ghostFlash = false
+    @AppStorage("gravityMode") private var gravity = false
+    @State private var flashEmoji: String?
 
     var body: some View {
         ZStack {
             NavigationStack(path: $path) {
                 HomeView(onHold: openStats, onTripleTap: startFun, onWrapped: { showWrapped = true },
-                         onSearch: openSearch, ghost: ghost) { playlist in
+                         onSearch: openSearch, ghost: ghost, gravity: gravity, onFiveTaps: toggleGravity) { playlist in
                     // a 3-second hold that started on a cover shouldn't also open it
                     guard Date().timeIntervalSince(lastHold) > 1 else { return }
                     path.append(playlist)
@@ -51,8 +52,8 @@ struct ContentView: View {
             .opacity(showFun ? 0 : 1)
             .allowsHitTesting(!showWelcome && !showFun && !funIntro)
 
-            if ghostFlash {
-                Text("👻")
+            if let flashEmoji {
+                Text(flashEmoji)
                     .font(.system(size: 90))
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
                     .allowsHitTesting(false)
@@ -115,16 +116,30 @@ struct ContentView: View {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         withAnimation(.easeInOut(duration: 0.45)) {
             ghost.toggle()
-            ghostFlash = true
+            flashEmoji = "👻"
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            withAnimation(.easeOut(duration: 0.4)) { ghostFlash = false }
+            withAnimation(.easeOut(duration: 0.4)) { flashEmoji = nil }
+        }
+    }
+
+    /// Gravity mode: tap the home screen 5 times quickly.
+    private func toggleGravity() {
+        guard path.isEmpty, !showSearch, !showWelcome, !showSettings, !showPlayer, !showStats,
+              !showFun, !funIntro, !showWrapped, !ghost else { return }
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        withAnimation(.easeInOut(duration: 0.45)) {
+            gravity.toggle()
+            flashEmoji = gravity ? "🌍" : "📐"
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            withAnimation(.easeOut(duration: 0.4)) { flashEmoji = nil }
         }
     }
 
     /// Pull the home screen down to search.
     private func openSearch() {
-        guard path.isEmpty, !showSearch, !ghost, !showWelcome, !showFun, !funIntro else { return }
+        guard path.isEmpty, !showSearch, !ghost, !gravity, !showWelcome, !showFun, !funIntro else { return }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showSearch = true }
     }
@@ -169,14 +184,22 @@ struct HomeView: View {
     let onWrapped: () -> Void
     let onSearch: () -> Void
     var ghost = false
+    var gravity = false
+    var onFiveTaps: () -> Void = {}
     let onOpen: (Playlist) -> Void
     @State private var pullArmed = true
+    @State private var taps = 0
+    @State private var tapTask: Task<Void, Never>?
 
     // 2 columns on iPhone, more on the wider iPad screen
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 280), spacing: 16)]
 
     var body: some View {
         GeometryReader { geo in
+            if gravity && !ghost {
+                GravityHome(onOpen: onOpen)
+                    .transition(.opacity)
+            } else {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 16) {
                     ForEach(ghost ? [] : player.playlists) { playlist in
@@ -202,6 +225,7 @@ struct HomeView: View {
                 // iOS 17 only; iOS 18+ uses the scroll view's own offset above
                 if #unavailable(iOS 18.0) { handlePull(y) }
             }
+            }
         }
         // Backup: a clear downward swipe anywhere on the home screen
         .simultaneousGesture(
@@ -219,13 +243,30 @@ struct HomeView: View {
                 .padding(.trailing, 10)
         }
         .simultaneousGesture(LongPressGesture(minimumDuration: 3).onEnded { _ in onHold() })
-        .simultaneousGesture(TapGesture(count: 3).onEnded { onTripleTap() })
+        // 3 quick taps → games, 5 quick taps → gravity mode
+        .simultaneousGesture(TapGesture().onEnded { registerTap() })
         .background(ThemeBackground())
         .toolbar(.hidden, for: .navigationBar)
     }
 }
 
 extension HomeView {
+    func registerTap() {
+        taps += 1
+        tapTask?.cancel()
+        if taps >= 5 {
+            taps = 0
+            onFiveTaps()
+            return
+        }
+        tapTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard !Task.isCancelled else { return }
+            if taps == 3 { onTripleTap() }
+            taps = 0
+        }
+    }
+
     /// Pull down past ~70 pt → search; re-arm once it springs back.
     func handlePull(_ y: CGFloat) {
         if y > 70, pullArmed {
@@ -288,6 +329,7 @@ struct PlaylistView: View {
     @EnvironmentObject private var themes: ThemeStore
     let playlist: Playlist
     let onPlay: () -> Void
+    @State private var diaryDraft: DiaryEntry?
 
     private var live: Playlist { player.playlists.first { $0 == playlist } ?? playlist }
 
@@ -383,6 +425,17 @@ struct PlaylistView: View {
                                 Label(player.isFavourite(track) ? "Remove from favourites" : "Add to favourites",
                                       systemImage: player.isFavourite(track) ? "heart.slash" : "heart")
                             }
+                            Button {
+                                let info = SearchIndex.shared.info[track.url]
+                                var entry = DiaryEntry()
+                                entry.title = "About " + ((info?.title?.isEmpty == false ? info?.title : nil) ?? track.title)
+                                entry.songs = [PinnedSong(id: player.statsKey(track),
+                                                          title: (info?.title?.isEmpty == false ? info?.title : nil) ?? track.title,
+                                                          artist: info?.artist, playlist: live.name)]
+                                diaryDraft = entry
+                            } label: {
+                                Label("Write about this song", systemImage: "book.closed")
+                            }
                         }
                         Divider().opacity(0.4)
                     }
@@ -393,6 +446,9 @@ struct PlaylistView: View {
         }
         .refreshable { player.reload() }
         .onAppear { player.prescan(live) }
+        .sheet(item: $diaryDraft) { entry in
+            DiaryEditor(entry: entry, isNew: true)
+        }
         .background(ThemeBackground())
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)

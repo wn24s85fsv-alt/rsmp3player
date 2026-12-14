@@ -13,6 +13,17 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.0", date: "Dec 14, 2026",
+            new: ["♿ coin economy: one wallet for the whole app, with income, spending, charts and every transaction",
+                  "Earn coins by listening to music, playing games, daily bonuses, level ups, achievements and the döner exchange",
+                  "Every gambling game now costs coins and pays out coins (blackjack, coin flip, roulette, Russian roulette, slots, double or nothing)",
+                  "Shop: pet food, outfits, rooms, game skins, exclusive glass colours, intro styles, boss gear and boosts",
+                  "XP & levels with ranks from Imbiss trainee to Eternal habibi, level rewards and 60+ achievements",
+                  "Pet fox 🦊: feed, wash, pet, put to bed, dress up, keep healthy, and it dances to your music",
+                  "Boss fight: three bosses (Giant Onion, Garlic King, Zwiebel Supreme) with phases, gear and items",
+                  "Diary: journal entries with moods, pinned songs and how they make you feel, optional Face ID lock",
+                  "Gravity mode: tap the home screen 5 times and the covers fall and roll as you tilt your phone"],
+            removed: ["The secret slots jackpot trick"]),
         ChangelogEntry(version: "6.6.1", date: "Dec 14, 2026",
             new: [],
             changed: ["Snake glides smoothly between cells instead of jumping",

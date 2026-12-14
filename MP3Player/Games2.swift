@@ -90,6 +90,7 @@ struct EightBallGame: View {
     }
 
     private func ask() {
+        Economy.shared.addXP(1, "Games")
         guard !shaking else { return }
         shaking = true
         withAnimation(.easeOut(duration: 0.2)) { showAnswer = false }
@@ -276,6 +277,8 @@ struct RouletteGame: View {
     @State private var result: Int?
     @State private var won: Bool?
     @State private var history: [Int] = []
+    @State private var stake = 50
+    @State private var lastWin = 0
 
     private var trackRadius: CGFloat { wheelSize / 2 * 0.86 }
     private var pocketRadius: CGFloat { wheelSize / 2 * 0.6 }
@@ -294,9 +297,12 @@ struct RouletteGame: View {
                                 .foregroundStyle(.white)
                                 .frame(width: 46, height: 46)
                                 .background(Roulette.color(result), in: Circle())
-                            Text(won ? "you won!!!" : "you lost.")
-                                .font(.system(size: 30, weight: .bold, design: .serif))
-                                .foregroundStyle(won ? Color.green : Color.red)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(won ? "you won!!!" : "you lost.")
+                                    .font(.system(size: 30, weight: .bold, design: .serif))
+                                    .foregroundStyle(won ? Color.green : Color.red)
+                                if won { CoinAmount(amount: lastWin, size: 14, signed: true) }
+                            }
                         }
                         .transition(.scale(scale: 0.5).combined(with: .opacity))
                     } else {
@@ -306,7 +312,7 @@ struct RouletteGame: View {
                     }
                 }
                 .frame(height: 56)
-                .padding(.top, 60)
+                .padding(.top, 50)
 
                 // Wheel + ball
                 ZStack {
@@ -337,6 +343,12 @@ struct RouletteGame: View {
                 .frame(height: 28)
 
                 Spacer(minLength: 0)
+
+                BetBar(bet: $stake, disabled: spinning)
+                    .padding(.horizontal, 16)
+                Text("colours, even/odd and halves pay ×2 · zero pays ×36")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
 
                 // Bets
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
@@ -389,6 +401,8 @@ struct RouletteGame: View {
 
     private func spin() {
         guard let bet, !spinning else { return }
+        guard Economy.shared.bet(stake, game: "Roulette") else { return }
+        let placed = stake
         spinning = true
         withAnimation(.easeOut(duration: 0.2)) { result = nil; won = nil }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -417,6 +431,13 @@ struct RouletteGame: View {
             await delay(2.0)
             let didWin = bet.wins(number)
             UINotificationFeedbackGenerator().notificationOccurred(didWin ? .success : .error)
+            if didWin {
+                let total = placed * (bet == .zero ? 36 : 2)
+                lastWin = total - placed
+                Economy.shared.payout(total, bet: placed, game: "Roulette")
+            } else {
+                Economy.shared.lost(placed)
+            }
             withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) {
                 result = number
                 won = didWin

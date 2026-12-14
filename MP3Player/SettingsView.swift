@@ -361,6 +361,21 @@ private struct GlassColorPicker: View {
                 }
             }
 
+            // exclusive colours bought in the shop (games screen › Shop › Themes)
+            let exclusive = Economy.shared.ownedTints
+            if !exclusive.isEmpty {
+                Text("Exclusive").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(exclusive) { item in
+                        let hex = item.hex ?? "FFFFFF"
+                        swatch(selected: themes.glassTintHex == hex) {
+                            Circle().fill(Color(hex: hex) ?? .white)
+                                .overlay(Text(item.emoji).font(.system(size: 12)))
+                        } action: { themes.glassTintHex = hex }
+                    }
+                }
+            }
+
             ColorPicker("Custom color",
                         selection: Binding(get: { themes.glassTint ?? .white },
                                            set: { if let hex = $0.hexString { themes.glassTintHex = hex } }),

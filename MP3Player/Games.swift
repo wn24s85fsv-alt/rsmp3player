@@ -68,6 +68,7 @@ struct RandomNumberGame: View {
     }
 
     private func roll() {
+        Economy.shared.addXP(1, "Games")
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         // plop
         withAnimation(.spring(response: 0.15, dampingFraction: 0.6)) { pressed = true }
@@ -149,6 +150,8 @@ struct BlackjackGame: View {
     @State private var outcome: Outcome?
     @State private var note: String?
     @State private var busy = false
+    @State private var bet = 50
+    @State private var stake = 0
 
     private var playerTotal: (total: Int, soft: Bool) { blackjackTotal(player) }
     private var dealerShown: Int {
@@ -201,6 +204,11 @@ struct BlackjackGame: View {
                                     }
                                 }
                                 .transition(.scale(scale: 0.5).combined(with: .opacity))
+                            } else if player.isEmpty {
+                                Text("PLACE YOUR BET")
+                                    .font(.system(size: 13, weight: .semibold, design: .serif))
+                                    .tracking(3)
+                                    .foregroundStyle(.white.opacity(0.5))
                             } else {
                                 Text("DEALER STANDS ON 17")
                                     .font(.system(size: 11, weight: .semibold, design: .serif))
@@ -224,18 +232,22 @@ struct BlackjackGame: View {
                 .padding(.top, 60)
 
                 // Controls
-                HStack(spacing: 12) {
-                    if outcome == nil {
+                if outcome == nil && !player.isEmpty {
+                    HStack(spacing: 12) {
                         ActionButton(title: "Hit", icon: "plus") { hit() }
                             .disabled(busy || player.count < 2)
                         ActionButton(title: "Stand", icon: "hand.raised") { stand() }
                             .disabled(busy || player.count < 2)
-                    } else {
-                        ActionButton(title: "Deal again", icon: "arrow.clockwise") { newRound() }
+                    }
+                    .frame(height: 56)
+                } else {
+                    VStack(spacing: 10) {
+                        BetBar(bet: $bet, disabled: busy)
+                        ActionButton(title: player.isEmpty ? "Deal" : "Deal again", icon: "suit.spade.fill") { newRound() }
                             .disabled(busy)
+                            .frame(height: 56)
                     }
                 }
-                .frame(height: 56)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
@@ -244,7 +256,6 @@ struct BlackjackGame: View {
                 .padding(.leading, 16)
                 .padding(.top, 8)
         }
-        .onAppear { if player.isEmpty { newRound() } }
     }
 
     private func resultText(_ o: Outcome) -> String {
@@ -269,6 +280,8 @@ struct BlackjackGame: View {
     }
 
     private func newRound() {
+        guard !busy, Economy.shared.bet(bet, game: "Blackjack") else { return }
+        stake = bet
         busy = true
         withAnimation(.easeInOut(duration: 0.25)) {
             outcome = nil
@@ -360,6 +373,15 @@ struct BlackjackGame: View {
             self.note = note
         }
         UINotificationFeedbackGenerator().notificationOccurred(result == .win ? .success : (result == .lose ? .error : .warning))
+        switch result {
+        case .win:
+            let natural = note == "Blackjack!"
+            Economy.shared.payout(natural ? stake * 5 / 2 : stake * 2, bet: stake, game: "Blackjack")
+        case .push:
+            Economy.shared.payout(stake, bet: stake, game: "Blackjack")
+        case .lose:
+            Economy.shared.lost(stake)
+        }
     }
 }
 
@@ -579,6 +601,9 @@ struct CoinFlipGame: View {
     @State private var landScale: CGFloat = 1
     @State private var flipping = false
     @State private var result: Bool?
+    @State private var bet = 50
+    @State private var call: Bool?
+    @State private var won: Bool?
 
     private let coinSize: CGFloat = 220
 
@@ -601,16 +626,35 @@ struct CoinFlipGame: View {
                     FlippingCoin(angle: angle, size: coinSize)
                         .scaleEffect(landScale * (1 - lift / 1200))
                         .offset(y: lift)
-                        .onTapGesture(perform: flip)
+                        .onTapGesture { flip(calling: nil) }
                 }
 
-                Text(result.map { $0 ? "heads" : "tails" } ?? " ")
-                    .font(.system(size: 30, weight: .light, design: .serif))
-                    .italic()
-                    .tracking(1.5)
-                    .opacity(result == nil ? 0 : 1)
+                VStack(spacing: 4) {
+                    Text(result.map { $0 ? "heads" : "tails" } ?? " ")
+                        .font(.system(size: 30, weight: .light, design: .serif))
+                        .italic()
+                        .tracking(1.5)
+                    if let won {
+                        Text(won ? "you won!!!" : "you lost.")
+                            .font(.system(size: 22, weight: .bold, design: .serif))
+                            .foregroundStyle(won ? Color.green : Color.red)
+                    }
+                }
+                .opacity(result == nil ? 0 : 1)
                 Spacer()
-                Spacer()
+                VStack(spacing: 10) {
+                    BetBar(bet: $bet, disabled: flipping)
+                    HStack(spacing: 10) {
+                        GameButton(title: "Bet heads ♿", icon: "arrow.up.circle") { flip(calling: true) }
+                        GameButton(title: "Bet tails 7", icon: "arrow.down.circle") { flip(calling: false) }
+                    }
+                    .disabled(flipping)
+                    Text("wins pay ×1.95 · tap the coin for a free flip")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 20)
             }
             .frame(maxWidth: .infinity)
 
@@ -620,10 +664,17 @@ struct CoinFlipGame: View {
         }
     }
 
-    private func flip() {
+    private func flip(calling: Bool?) {
         guard !flipping else { return }
+        if let calling {
+            guard Economy.shared.bet(bet, game: "Coin flip") else { return }
+            call = calling
+        } else {
+            call = nil
+        }
+        let stake = bet
         flipping = true
-        withAnimation(.easeOut(duration: 0.2)) { result = nil }
+        withAnimation(.easeOut(duration: 0.2)) { result = nil; won = nil }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
         let heads = Bool.random(using: &secureRandom)
@@ -643,7 +694,21 @@ struct CoinFlipGame: View {
             withAnimation(.spring(response: 0.12, dampingFraction: 0.5)) { landScale = 0.94 }
             await delay(0.1)
             withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { landScale = 1 }
-            withAnimation(.easeOut(duration: 0.3)) { result = heads }
+            withAnimation(.easeOut(duration: 0.3)) {
+                result = heads
+                if let call { won = call == heads }
+            }
+            if let call {
+                if call == heads {
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    Economy.shared.payout(stake * 195 / 100, bet: stake, game: "Coin flip")
+                } else {
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                    Economy.shared.lost(stake)
+                }
+            } else {
+                Economy.shared.addXP(1, "Games")
+            }
             flipping = false
         }
     }

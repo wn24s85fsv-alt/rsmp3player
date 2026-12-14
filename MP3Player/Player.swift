@@ -213,6 +213,7 @@ final class Player: NSObject, ObservableObject {
                 guard self.isPlaying else { return }
                 self.currentTime = self.nodeTime
                 self.stats.listened(dt)
+                Economy.shared.listened(seconds: dt)
                 self.checkSleepTimer()
                 self.checkCrossfade()
                 self.checkGapless()

@@ -216,6 +216,9 @@ struct GuessSongGame: View {
             score += 1
             typing = false
             revealedTitle = displayTitle
+            let coins = 5 + min(score, 20) * 2
+            Economy.shared.earn(coins, .games, "Guess the song (streak \(score))")
+            Economy.shared.played("Guess the song", won: true)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { phase = .correct }
         } else {
@@ -504,6 +507,7 @@ final class FlappyModel: NSObject, ObservableObject {
 struct FlappyGame: View {
     let onBack: () -> Void
     @StateObject private var model = FlappyModel()
+    private var birdEmoji: String { Economy.shared.skin(.flappy, default: "♿") }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -522,7 +526,7 @@ struct FlappyGame: View {
                     var bird = ctx
                     bird.translateBy(x: model.birdX, y: model.birdY)
                     bird.rotate(by: .degrees(Double(max(-25, min(70, model.velocity / 9)))))
-                    bird.draw(Text("♿").font(.system(size: model.birdSize)), at: .zero)
+                    bird.draw(Text(birdEmoji).font(.system(size: model.birdSize)), at: .zero)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { model.tap() }
@@ -565,6 +569,14 @@ struct FlappyGame: View {
             .padding(.top, 8)
         }
         .onDisappear { model.stop() }
+        .onChange(of: model.state) { _, state in
+            guard state == .over else { return }
+            if model.score > 0 {
+                Economy.shared.earn(model.score, .games, "Flappy (\(model.score) pipes)")
+                Economy.shared.count("flappyCoins", by: Double(model.score))
+            }
+            Economy.shared.played("Flappy", won: model.score >= 10)
+        }
     }
 }
 
@@ -578,6 +590,9 @@ struct DoubleOrNothingGame: View {
     @State private var rolling = false
     @State private var bump = false
     @State private var shake: CGFloat = 0
+    @State private var stake = 50
+    @State private var started = false
+    @State private var cashed: Int?
     @AppStorage("double.best") private var best = 0
 
     var body: some View {
@@ -590,7 +605,7 @@ struct DoubleOrNothingGame: View {
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .foregroundStyle(.secondary)
 
-                Text(lost ? "0" : formatted(value))
+                Text(lost ? "0" : (started ? formatted(value) : formatted(Double(stake))))
                     .font(.system(size: 84, weight: .black, design: .rounded))
                     .foregroundStyle(lost ? Color.red : (bump ? Color.green : Color.primary))
                     .minimumScaleFactor(0.3)
@@ -600,18 +615,27 @@ struct DoubleOrNothingGame: View {
                     .padding(.horizontal, 20)
                     .contentTransition(.numericText())
 
-                Text(rolling ? "…" : (lost ? "nothing." : "double or nothing?"))
+                CoinIcon(size: 34).opacity(lost ? 0.3 : 1)
+                Text(rolling ? "…" : (lost ? "nothing." : (cashed != nil ? "cashed out." : "double or nothing?")))
                     .font(.system(size: 20, weight: .light, design: .serif)).italic()
                 Spacer()
 
-                if lost {
+                if lost || cashed != nil {
                     GameButton(title: "Again", icon: "arrow.clockwise") { restart() }
                         .padding(.horizontal, 24)
-                } else {
-                    GameButton(title: "Double", icon: "multiply") { double() }
+                } else if !started {
+                    BetBar(bet: $stake)
+                        .padding(.horizontal, 16)
+                    GameButton(title: "Start with \(stake.formatted())", icon: "play.fill") { start() }
                         .padding(.horizontal, 24)
-                        .disabled(rolling)
-                        .opacity(rolling ? 0.5 : 1)
+                } else {
+                    HStack(spacing: 10) {
+                        GameButton(title: "Double", icon: "multiply") { double() }
+                        GameButton(title: "Cash out", icon: "banknote") { cashOut() }
+                    }
+                    .padding(.horizontal, 24)
+                    .disabled(rolling)
+                    .opacity(rolling ? 0.5 : 1)
                 }
                 Spacer().frame(height: 30)
             }
@@ -636,8 +660,25 @@ struct DoubleOrNothingGame: View {
         v < 1e15 ? Int64(v).formatted() : v.formatted(.number.notation(.scientific))
     }
 
+    private func start() {
+        guard Economy.shared.bet(stake, game: "Double or nothing") else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
+            value = Double(stake)
+            started = true
+        }
+    }
+
+    private func cashOut() {
+        guard started, !lost, !rolling, cashed == nil else { return }
+        let total = Int(min(value, 9e15))
+        Economy.shared.payout(total, bet: stake, game: "Double or nothing")
+        Economy.shared.setMax("doubleStreak", Double(streak))
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { cashed = total }
+    }
+
     private func double() {
-        guard !rolling, !lost else { return }
+        guard !rolling, !lost, started, cashed == nil else { return }
         rolling = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         Task {
@@ -662,6 +703,7 @@ struct DoubleOrNothingGame: View {
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
                 UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.5)) { lost = true }
+                Economy.shared.lost(Int(min(value, 9e15)))
             }
             rolling = false
         }
@@ -672,6 +714,8 @@ struct DoubleOrNothingGame: View {
             lost = false
             value = 1
             streak = 0
+            started = false
+            cashed = nil
         }
     }
 }
@@ -765,6 +809,7 @@ struct TicTacToeGame: View {
                 winLine = line
                 wins[turn] += 1
             }
+            Economy.shared.played("Tic-tac-toe", won: true)
         } else if cells.allSatisfy({ $0 != nil }) {
             withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { draw = true }
         } else {
