@@ -53,7 +53,8 @@ extension Shop {
     static var everything: [ShopItem] { items + secretItems }
 
     /// Six items from the black market, different every day.
-    static func todaysSecretStock(day: String = StatsStore.dayKey(Date())) -> [ShopItem] {
+    @MainActor static func todaysSecretStock() -> [ShopItem] {
+        let day = StatsStore.dayKey(Date())
         var rng = SeededRandom(seed: "blackmarket-" + day)
         return Array(secretItems.shuffled(using: &rng).prefix(6))
     }
@@ -64,7 +65,7 @@ extension Shop {
 enum SecretSpot: String, CaseIterable {
     case hub, wallet, shop, profile, pet, boss, diary, stocks, stockDetail, bank, lottery
 
-    static func today(_ date: Date = Date()) -> SecretSpot {
+    @MainActor static func today(_ date: Date = Date()) -> SecretSpot {
         var rng = SeededRandom(seed: "key-" + StatsStore.dayKey(date))
         return allCases[Int.random(in: 0..<allCases.count, using: &rng)]
     }
