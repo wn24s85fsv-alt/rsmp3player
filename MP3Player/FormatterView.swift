@@ -119,9 +119,9 @@ struct FormatterView: View {
             }
         }
         .confirmationDialog("Save to all \(files.count) songs?", isPresented: $confirmAll, titleVisibility: .visible) {
-            Button("Save artist, album and cover to all") { saveAll() }
+            Button("Save artist and album to all") { saveAll() }
         } message: {
-            Text("Every file in RSFormat gets this artist, album and cover. Each song keeps its own title.")
+            Text("Every file in RSFormat gets this artist and album. Titles and covers stay as they are, so you can do those one by one.")
         }
         .sheet(isPresented: $showFileList) { fileList }
     }
@@ -255,11 +255,12 @@ struct FormatterView: View {
 
             if files.count > 1 {
                 Button { focused = nil; confirmAll = true } label: {
-                    Label("Save to all songs", systemImage: "square.stack.3d.up")
+                    Label("Artist & album to all songs", systemImage: "square.stack.3d.up")
                         .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .background { LiquidGlassBackground(cornerRadius: 18, tint: nil) }
+                        .frame(height: 46)
+                        .background { LiquidGlassBackground(cornerRadius: 18, tint: .purple, strong: true) }
                 }
                 .buttonStyle(PlopButtonStyle())
                 .disabled(saving)
@@ -360,20 +361,28 @@ struct FormatterView: View {
         saving = false
     }
 
+    /// Copies only artist and album to every song in RSFormat.
+    /// Titles and covers of the other songs stay untouched; the song on screen
+    /// also keeps whatever title/cover you typed for it.
     private func saveAll() {
+        focused = nil
         saving = true
         let shared = clean(tags)
         var failed = 0
         for (i, file) in files.enumerated() {
-            var fileTags = (try? TagEditor.read(file.url)) ?? SongTags()
-            if i == index { fileTags.title = shared.title }
-            fileTags.artist = shared.artist
-            fileTags.album = shared.album
-            fileTags.cover = shared.cover
+            var fileTags: SongTags
+            if i == index {
+                fileTags = shared
+            } else {
+                guard let read = try? TagEditor.read(file.url) else { failed += 1; continue }
+                fileTags = read
+                fileTags.artist = shared.artist
+                fileTags.album = shared.album
+            }
             do { try TagEditor.write(fileTags, to: file.url) } catch { failed += 1 }
         }
         UINotificationFeedbackGenerator().notificationOccurred(failed == 0 ? .success : .warning)
-        show(failed == 0 ? "Saved to all \(files.count) songs ✓" : "Saved, but \(failed) couldn't be changed")
+        show(failed == 0 ? "Artist & album saved to all \(files.count) songs ✓" : "Saved, but \(failed) couldn't be changed")
         loadTags()
         saving = false
     }
