@@ -15,6 +15,7 @@ struct SettingsView: View {
     @State private var updatesOpen = false
     @State private var mp4Open = false
     @State private var showCrossfade = false
+    @State private var showFormatter = false
     @EnvironmentObject private var crossfade: CrossfadeSettings
 
     var body: some View {
@@ -103,6 +104,20 @@ struct SettingsView: View {
                     VinylSection()
                     VocalsSection()
 
+                    // Formatter (opens its own screen)
+                    DropdownCard(icon: "tag", title: "Formatter", value: "") {
+                        Button { showFormatter = true } label: {
+                            Label("Open formatter", systemImage: "arrow.up.forward.app")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 11)
+                                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        Text("Edit the cover, title, artist and album of MP3 and FLAC files in Files › On My iPhone › RSMP3 › RSFormat.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+
                     // MP4 (hidden video player)
                     VStack(spacing: 0) {
                         Button {
@@ -164,6 +179,7 @@ struct SettingsView: View {
             }
         }
         .sheet(isPresented: $showCrossfade) { CrossfadeSheet() }
+        .fullScreenCover(isPresented: $showFormatter) { FormatterView { showFormatter = false } }
     }
 }
 

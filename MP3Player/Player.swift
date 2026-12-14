@@ -220,6 +220,7 @@ final class Player: NSObject, ObservableObject {
     private func prepareFolder() {
         let fm = FileManager.default
         try? fm.removeItem(at: root.appendingPathComponent("Anleitung.txt"))
+        try? fm.createDirectory(at: root.appendingPathComponent("RSFormat"), withIntermediateDirectories: true)
         let readme = root.appendingPathComponent("README.txt")
         guard !fm.fileExists(atPath: readme.path) else { return }
         let text = """
@@ -247,7 +248,9 @@ final class Player: NSObject, ObservableObject {
                                                    includingPropertiesForKeys: [.isDirectoryKey],
                                                    options: [.skipsHiddenFiles])) ?? []
         var result: [Playlist] = []
-        for folder in entries where Self.isDirectory(folder) && folder.lastPathComponent != "Inbox" {
+        // RSFormat is the formatter's folder, not a playlist
+        for folder in entries where Self.isDirectory(folder)
+            && folder.lastPathComponent != "Inbox" && folder.lastPathComponent != "RSFormat" {
             let files = (try? fm.contentsOfDirectory(at: folder,
                                                      includingPropertiesForKeys: [.contentModificationDateKey],
                                                      options: [.skipsHiddenFiles])) ?? []

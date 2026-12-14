@@ -1,0 +1,388 @@
+import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
+
+/// One file in the RSFormat folder.
+struct FormatterFile: Identifiable, Equatable {
+    let url: URL
+    var id: URL { url }
+    var name: String { url.lastPathComponent }
+}
+
+/// Mp3tag-style editor for MP3 / FLAC files in "On My iPhone › RSMP3 › RSFormat".
+struct FormatterView: View {
+    let onBack: () -> Void
+
+    @State private var files: [FormatterFile] = []
+    @State private var index = 0
+    @State private var tags = SongTags()
+    @State private var original = SongTags()
+    @State private var loadError: String?
+    @State private var status: String?
+    @State private var showCoverOptions = false
+    @State private var showPhotos = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showFileList = false
+    @State private var confirmAll = false
+    @State private var saving = false
+    @FocusState private var focused: Field?
+
+    enum Field { case title, artist, album }
+
+    static var folder: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("RSFormat", isDirectory: true)
+    }
+
+    private var current: FormatterFile? { files.indices.contains(index) ? files[index] : nil }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            ThemeBackground()
+
+            if files.isEmpty {
+                emptyState
+            } else {
+                ScrollView {
+                    VStack(spacing: 18) {
+                        Spacer().frame(height: 50)
+                        cover
+                        fileSwitcher
+                        VStack(spacing: 10) {
+                            field("Title", text: $tags.title, field: .title)
+                            field("Artist", text: $tags.artist, field: .artist)
+                            field("Album", text: $tags.album, field: .album)
+                        }
+                        if let loadError {
+                            Text(loadError).font(.caption).foregroundStyle(.red)
+                        }
+                        Spacer().frame(height: 140)
+                    }
+                    .padding(.horizontal, 22)
+                }
+                .scrollDismissesKeyboard(.interactively)
+            }
+
+            // Top bar
+            HStack {
+                BackArrow(action: onBack)
+                Spacer()
+                Text("RSFormat")
+                    .font(.system(size: 20, weight: .light, design: .serif))
+                    .italic()
+                Spacer()
+                Color.clear.frame(width: 44, height: 44)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+
+            // Saved toast
+            if let status {
+                Text(status)
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background { LiquidGlassBackground(cornerRadius: 18, tint: nil) }
+                    .padding(.top, 62)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if !files.isEmpty { saveBar }
+        }
+        .onAppear(perform: loadFiles)
+        .onChange(of: index) { _, _ in loadTags() }
+        .confirmationDialog("Cover art", isPresented: $showCoverOptions, titleVisibility: .visible) {
+            Button("Choose from Photos") { showPhotos = true }
+            Button("Choose from Files") {
+                Importer.shared.present(types: [.image]) { urls in
+                    guard let url = urls.first else { return }
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    if let data = try? Data(contentsOf: url), let image = UIImage(data: data) {
+                        setCover(image)
+                    }
+                }
+            }
+            if tags.cover != nil {
+                Button("Remove cover", role: .destructive) { withAnimation { tags.cover = nil } }
+            }
+        }
+        .photosPicker(isPresented: $showPhotos, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                    setCover(image)
+                }
+                photoItem = nil
+            }
+        }
+        .confirmationDialog("Save to all \(files.count) songs?", isPresented: $confirmAll, titleVisibility: .visible) {
+            Button("Save artist, album and cover to all") { saveAll() }
+        } message: {
+            Text("Every file in RSFormat gets this artist, album and cover. Each song keeps its own title.")
+        }
+        .sheet(isPresented: $showFileList) { fileList }
+    }
+
+    // MARK: Pieces
+
+    private var emptyState: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "folder.badge.plus")
+                .font(.system(size: 44, weight: .light))
+            Text("No files to format")
+                .font(.system(size: 24, weight: .light, design: .serif)).italic()
+            Text("Put MP3 or FLAC files into\nFiles › On My iPhone › RSMP3 › RSFormat")
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+            Button("Refresh", action: loadFiles)
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 22)
+                .padding(.vertical, 10)
+                .background { LiquidGlassBackground(cornerRadius: 18, tint: nil) }
+                .buttonStyle(.plain)
+                .padding(.top, 6)
+        }
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var cover: some View {
+        Button { focused = nil; showCoverOptions = true } label: {
+            ZStack {
+                if let data = tags.cover, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    // Generic placeholder
+                    ZStack {
+                        LinearGradient(colors: [Color(white: 0.22), Color(white: 0.1)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        VStack(spacing: 10) {
+                            Image(systemName: "music.note")
+                                .font(.system(size: 54, weight: .light))
+                            Text("Add cover art").font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(.white.opacity(0.7))
+                    }
+                }
+            }
+            .frame(width: 250, height: 250)
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: "photo.badge.plus")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 40, height: 40)
+                    .background { LiquidGlassBackground(cornerRadius: 20, tint: nil) }
+                    .padding(10)
+            }
+            .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
+            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        }
+        .buttonStyle(PlopButtonStyle())
+    }
+
+    private var fileSwitcher: some View {
+        HStack(spacing: 10) {
+            Button { move(-1) } label: {
+                Image(systemName: "chevron.left").frame(width: 36, height: 36)
+            }
+            .disabled(index == 0)
+            .opacity(index == 0 ? 0.3 : 1)
+
+            Button { showFileList = true } label: {
+                VStack(spacing: 2) {
+                    Text(current?.name ?? "")
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text("\(index + 1) of \(files.count)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+            }
+
+            Button { move(1) } label: {
+                Image(systemName: "chevron.right").frame(width: 36, height: 36)
+            }
+            .disabled(index >= files.count - 1)
+            .opacity(index >= files.count - 1 ? 0.3 : 1)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+        .background { LiquidGlassBackground(cornerRadius: 18, tint: nil) }
+    }
+
+    private func field(_ label: String, text: Binding<String>, field: Field) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label.uppercased())
+                .font(.caption2.weight(.bold))
+                .tracking(1.2)
+                .foregroundStyle(.secondary)
+            TextField(label, text: text)
+                .font(.body.weight(.medium))
+                .focused($focused, equals: field)
+                .submitLabel(field == .album ? .done : .next)
+                .onSubmit {
+                    switch field {
+                    case .title: focused = .artist
+                    case .artist: focused = .album
+                    case .album: focused = nil
+                    }
+                }
+                .autocorrectionDisabled()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background { LiquidGlassBackground(cornerRadius: 18, tint: nil) }
+    }
+
+    private var saveBar: some View {
+        VStack(spacing: 10) {
+            Button(action: saveAndNext) {
+                Label(index < files.count - 1 ? "Save & next song" : "Save", systemImage: "checkmark")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 56)
+                    .background { LiquidGlassBackground(cornerRadius: 22, tint: .green, strong: true) }
+            }
+            .buttonStyle(PlopButtonStyle())
+            .disabled(saving)
+
+            if files.count > 1 {
+                Button { focused = nil; confirmAll = true } label: {
+                    Label("Save to all songs", systemImage: "square.stack.3d.up")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background { LiquidGlassBackground(cornerRadius: 18, tint: nil) }
+                }
+                .buttonStyle(PlopButtonStyle())
+                .disabled(saving)
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.bottom, 10)
+    }
+
+    private var fileList: some View {
+        NavigationStack {
+            List(Array(files.enumerated()), id: \.element.id) { i, file in
+                Button {
+                    index = i
+                    showFileList = false
+                } label: {
+                    HStack {
+                        Image(systemName: file.url.pathExtension.lowercased() == "flac" ? "waveform" : "music.note")
+                            .foregroundStyle(.secondary)
+                        Text(file.name).lineLimit(1)
+                        Spacer()
+                        if i == index { Image(systemName: "checkmark").font(.footnote.weight(.bold)) }
+                    }
+                }
+                .foregroundStyle(.primary)
+            }
+            .navigationTitle("RSFormat")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { showFileList = false } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    // MARK: Actions
+
+    private func loadFiles() {
+        try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        let urls = (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil,
+                                                                  options: [.skipsHiddenFiles])) ?? []
+        files = urls
+            .filter { ["mp3", "flac"].contains($0.pathExtension.lowercased()) }
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            .map(FormatterFile.init)
+        index = min(index, max(0, files.count - 1))
+        loadTags()
+    }
+
+    private func loadTags() {
+        guard let current else { return }
+        do {
+            var read = try TagEditor.read(current.url)
+            if read.title.isEmpty { read.title = current.url.deletingPathExtension().lastPathComponent }
+            tags = read
+            original = read
+            loadError = nil
+        } catch {
+            tags = SongTags(title: current.url.deletingPathExtension().lastPathComponent)
+            original = tags
+            loadError = error.localizedDescription
+        }
+    }
+
+    private func move(_ step: Int) {
+        focused = nil
+        let next = index + step
+        guard files.indices.contains(next) else { return }
+        withAnimation(.easeInOut(duration: 0.25)) { index = next }
+    }
+
+    private func setCover(_ image: UIImage) {
+        guard let data = TagEditor.prepareCover(image) else { return }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { tags.cover = data }
+    }
+
+    private func clean(_ t: SongTags) -> SongTags {
+        var c = t
+        c.title = c.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        c.artist = c.artist.trimmingCharacters(in: .whitespacesAndNewlines)
+        c.album = c.album.trimmingCharacters(in: .whitespacesAndNewlines)
+        return c
+    }
+
+    private func saveAndNext() {
+        guard let current else { return }
+        focused = nil
+        saving = true
+        do {
+            try TagEditor.write(clean(tags), to: current.url)
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            show("Saved ✓")
+            if index < files.count - 1 { move(1) } else { loadTags() }
+        } catch {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            show(error.localizedDescription)
+        }
+        saving = false
+    }
+
+    private func saveAll() {
+        saving = true
+        let shared = clean(tags)
+        var failed = 0
+        for (i, file) in files.enumerated() {
+            var fileTags = (try? TagEditor.read(file.url)) ?? SongTags()
+            if i == index { fileTags.title = shared.title }
+            fileTags.artist = shared.artist
+            fileTags.album = shared.album
+            fileTags.cover = shared.cover
+            do { try TagEditor.write(fileTags, to: file.url) } catch { failed += 1 }
+        }
+        UINotificationFeedbackGenerator().notificationOccurred(failed == 0 ? .success : .warning)
+        show(failed == 0 ? "Saved to all \(files.count) songs ✓" : "Saved, but \(failed) couldn't be changed")
+        loadTags()
+        saving = false
+    }
+
+    private func show(_ message: String) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { status = message }
+        Task {
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            withAnimation(.easeOut(duration: 0.3)) { status = nil }
+        }
+    }
+}

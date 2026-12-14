@@ -13,6 +13,10 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "6.1", date: "Dec 14, 2026",
+            new: ["Formatter (Settings › Formatter): edit cover, title, artist and album of MP3 and FLAC files",
+                  "New RSFormat folder: files in it show up in the formatter only",
+                  "Save & next song, or save artist, album and cover to all songs at once"]),
         ChangelogEntry(version: "6.0", date: "Dec 14, 2026",
             new: ["Vocals & instrumental: split any song into just the voice or just the beat with an on-device AI model",
                   "8D audio: the music travels around your head",

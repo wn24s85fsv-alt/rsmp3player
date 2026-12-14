@@ -260,3 +260,40 @@ final class Importer: NSObject, UIDocumentPickerDelegate {
         completion = nil
     }
 }
+
+
+/// Liquid Glass on iOS 26 (frosted glass before), regardless of theme. Optional colour tint.
+struct LiquidGlassBackground: View {
+    let cornerRadius: CGFloat
+    let tint: Color?
+    var strong: Bool = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            shape.fill(Color.white.opacity(0.001))
+                .glassEffect(glass, in: shape)
+        } else {
+            fallback(shape)
+        }
+        #else
+        fallback(shape)
+        #endif
+    }
+
+    #if compiler(>=6.2)
+    @available(iOS 26.0, *)
+    private var glass: Glass {
+        var g = Glass.regular
+        if let tint { g = g.tint(tint.opacity(strong ? 0.6 : 0.3)) }
+        return g.interactive()
+    }
+    #endif
+
+    private func fallback(_ shape: RoundedRectangle) -> some View {
+        shape.fill(.ultraThinMaterial)
+            .overlay(shape.fill((tint ?? .white).opacity(tint == nil ? 0.06 : (strong ? 0.45 : 0.25))))
+            .overlay(shape.stroke(Color.white.opacity(0.2), lineWidth: 0.5))
+    }
+}
