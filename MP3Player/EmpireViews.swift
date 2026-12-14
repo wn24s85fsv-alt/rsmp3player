@@ -193,7 +193,7 @@ struct CryptoView: View {
             ThemeBackground()
             ScrollView {
                 VStack(spacing: 14) {
-                    ScreenHeader(title: "🪙 Crypto", onBack: onBack)
+                    ScreenHeader(title: "💹 Crypto", onBack: onBack)
                     picker
                     if let s = state { main(s) }
                     newsFeed

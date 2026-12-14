@@ -341,7 +341,7 @@ struct ShopCard: View {
     var body: some View {
         VStack(spacing: 8) {
             ZStack(alignment: .topTrailing) {
-                Text(item.emoji)
+                CoinGlyph.text(item.emoji, size: 46)
                     .font(.system(size: 46))
                     .frame(maxWidth: .infinity)
                     .frame(height: 70)
@@ -550,7 +550,7 @@ struct ProfileView: View {
                             if let ach { Text("· \(ach.emoji) \(ach.name)").font(.caption) }
                         }
                         if !unlocks.isEmpty {
-                            Text("unlocks " + unlocks.map(\.emoji).joined(separator: " "))
+                            CoinGlyph.text("unlocks " + unlocks.map(\.emoji).joined(separator: " "), size: 12)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)

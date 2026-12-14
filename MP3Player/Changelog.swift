@@ -13,6 +13,13 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.4.1", date: "Dec 14, 2026",
+            new: ["Games that pay ♿ coins now show a little coin next to their title"],
+            changed: ["Flappy: 100 coins per pipe (was 10)",
+                      "Döner stack: 100 coins per layer (was 10)",
+                      "Endless roller: 100 coins per coin picked up (was 2)",
+                      "Every coin in the app is now the golden ♿ coin, including in the Endless roller, the snake food, scratch cards and the shop",
+                      "Crypto got its own 💹 icon so it isn't mixed up with ♿ coins"]),
         ChangelogEntry(version: "7.4", date: "Dec 14, 2026",
             new: ["Döner drop: falling-block puzzle with the handheld rules (hold, 5 next pieces, ghost piece, hard drop, T-spins, back-to-back) and a d-pad with A/B buttons under the screen",
                   "Sauce aim, Onion juggling, Tilt maze (tilt the phone) and Spit spinner: 4 new skill games that pay coins",

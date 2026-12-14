@@ -403,7 +403,8 @@ final class RollerModel: NSObject, ObservableObject {
     var playerY: CGFloat { size.height * 0.8 }
     func laneX(_ l: Int) -> CGFloat { size.width * CGFloat(l * 2 + 1) / 6 }
 
-    var coinsEarned: Int { collected * 2 + Int(distance / 300) }
+    /// 100 per coin picked up (a döner counts as 5 coins), plus a little for distance.
+    var coinsEarned: Int { collected * 100 + Int(distance / 300) }
 
     func reset() {
         things = []
@@ -508,6 +509,7 @@ struct EndlessRollerGame: View {
             ThemeBackground()
             GeometryReader { geo in
                 Canvas { ctx, size in
+                    let coin = ctx.resolveSymbol(id: "coin")
                     // road
                     ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: 0.12).opacity(0.85)))
                     let dash: CGFloat = 40
@@ -521,18 +523,19 @@ struct EndlessRollerGame: View {
                         }
                     }
                     for t in model.things where !t.taken {
-                        let emoji: String
+                        let at = CGPoint(x: model.laneX(t.lane), y: t.y)
                         switch t.kind {
-                        case .onion: emoji = "🧅"
-                        case .coin: emoji = "🪙"
-                        case .doner: emoji = "🥙"
+                        case .onion: ctx.draw(Text("🧅").font(.system(size: 40)), at: at)
+                        case .coin: if let coin { ctx.draw(coin, at: at) }
+                        case .doner: ctx.draw(Text("🥙").font(.system(size: 40)), at: at)
                         }
-                        ctx.draw(Text(emoji).font(.system(size: t.kind == .coin ? 30 : 40)), at: CGPoint(x: model.laneX(t.lane), y: t.y))
                     }
                     var p = ctx
                     p.translateBy(x: model.playerX, y: model.playerY)
                     p.rotate(by: .degrees(Double(model.playerX - model.laneX(model.lane)) * -0.25))
                     p.draw(Text("♿").font(.system(size: 48)), at: .zero)
+                } symbols: {
+                    CoinIcon(size: 32).tag("coin")
                 }
                 .contentShape(Rectangle())
                 .gesture(
@@ -554,7 +557,10 @@ struct EndlessRollerGame: View {
 
             VStack(spacing: 8) {
                 HStack(spacing: 14) {
-                    Text("🪙 \(model.collected)")
+                    HStack(spacing: 5) {
+                        CoinIcon(size: 24)
+                        Text("\(model.collected)")
+                    }
                     Text("\(Int(model.distance / 10)) m")
                 }
                 .font(.system(size: 22, weight: .heavy, design: .rounded).monospacedDigit())

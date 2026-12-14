@@ -100,6 +100,10 @@ CI details:
   (falling blocks with handheld rules: 7-bag, hold, 5 next, ghost, SRS kicks, T-spins, B2B; d-pad + A/B under it).
 - **Tile titles:** every game tile has a title (`GameTile("Name") { … }`) in light serif italic like the "have fun!!!"
   intro. The colour is `@AppStorage("games.titleColor")` (hex, default white), set in Settings › Games titles.
+  Tiles of games that pay coins show a small `CoinIcon` after the title; pass `coins: false` for games that don't
+  (123, 8-ball, magic mirror, tic-tac-toe, Döner clicker).
+- **Coins:** every coin in the app is the golden ♿ coin (`CoinIcon` / `CoinFace`). Never use the 🪙 emoji or an SF
+  coin symbol. In a Canvas or plain text use `CoinGlyph.image(size)` / `CoinGlyph.text(string)`.
 - **Canvas gotcha:** a nested func inside a `Canvas` closure is nonisolated. Copy `@MainActor` model values into
   locals first, or mark static constants `nonisolated static let`.
 - **BossFight.swift:** three onion bosses, bullet-hell, gear from the shop. **Pet.swift:** 🦊 pet with rooms, needs,

@@ -148,8 +148,15 @@ struct SnakeGame: View {
 
         // food, gently pulsing
         let pulse = 0.9 + 0.12 * sin(now.timeIntervalSinceReferenceDate * 5)
-        let food = ctx.resolve(Text(foodEmoji).font(.system(size: cell * 0.85 * pulse)))
-        ctx.draw(food, at: CGPoint(x: (CGFloat(self.food.x) + 0.5) * cell, y: (CGFloat(self.food.y) + 0.5) * cell))
+        let foodAt = CGPoint(x: (CGFloat(self.food.x) + 0.5) * cell, y: (CGFloat(self.food.y) + 0.5) * cell)
+        if foodEmoji == "🪙" {
+            // the "♿ coin" food skin: draw the real ♿ coin, never the emoji
+            let s = cell * 0.85 * pulse
+            ctx.draw(Image(uiImage: CoinGlyph.image(cell)), in: CGRect(x: foodAt.x - s / 2, y: foodAt.y - s / 2, width: s, height: s))
+        } else {
+            let food = ctx.resolve(Text(foodEmoji).font(.system(size: cell * 0.85 * pulse)))
+            ctx.draw(food, at: foodAt)
+        }
 
         guard !snake.isEmpty else { return }
         let blue = Color(red: 0.16, green: 0.42, blue: 0.86)

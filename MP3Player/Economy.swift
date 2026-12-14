@@ -43,7 +43,7 @@ enum CoinCategory: String, Codable, CaseIterable, Identifiable {
         case .bank: return "🏦"
         case .lottery: return "🎟️"
         case .realEstate: return "🏘️"
-        case .crypto: return "🪙"
+        case .crypto: return "💹"
         case .heist: return "🦹"
         }
     }
@@ -219,7 +219,7 @@ enum Shop {
         }
         // Themes: exclusive glass colours + intro styles
         let tints: [(String, String, String, Int, Int)] = [
-            ("Gold rush", "D4AF37", "🪙", 400, 2), ("Toxic", "39FF14", "☢️", 500, 3), ("Blood moon", "8A0303", "🩸", 500, 3),
+            ("Gold rush", "D4AF37", "👑", 400, 2), ("Toxic", "39FF14", "☢️", 500, 3), ("Blood moon", "8A0303", "🩸", 500, 3),
             ("Galaxy", "4B0082", "🌌", 700, 5), ("Rose gold", "B76E79", "🌹", 600, 4), ("Sakura", "FFB7C5", "🌸", 600, 4),
             ("Deep ocean", "003B5C", "🌊", 800, 6), ("Neon pink", "FF10F0", "💖", 900, 7), ("Sunset", "FF5E3A", "🌅", 900, 7),
             ("Emerald", "046307", "💚", 1200, 9), ("Ice queen", "A5F2F3", "🧊", 1500, 11), ("Döner brown", "8B5A2B", "🥙", 2000, 14),
@@ -831,6 +831,34 @@ struct CoinIcon: View {
     var body: some View { CoinFace(heads: true, size: size) }
 }
 
+/// The ♿ coin as a picture, for places that only take text or images (Canvas, emoji strings).
+/// Rule: the app never shows the 🪙 emoji; every coin is this asset.
+@MainActor
+enum CoinGlyph {
+    private static var cache: [Int: UIImage] = [:]
+
+    static func image(_ size: CGFloat) -> UIImage {
+        let key = Int(size.rounded())
+        if let hit = cache[key] { return hit }
+        let renderer = ImageRenderer(content: CoinFace(heads: true, size: CGFloat(key)))
+        renderer.scale = 3
+        let img = renderer.uiImage ?? UIImage()
+        cache[key] = img
+        return img
+    }
+
+    /// Text where every 🪙 is swapped for the ♿ coin.
+    static func text(_ string: String, size: CGFloat = 17) -> Text {
+        let parts = string.components(separatedBy: "🪙")
+        var result = Text(parts[0])
+        for part in parts.dropFirst() {
+            let coin = Text(Image(uiImage: image(size))).baselineOffset(-size * 0.15)
+            result = Text("\(result)\(coin)\(part)")
+        }
+        return result
+    }
+}
+
 struct CoinAmount: View {
     let amount: Int
     var size: CGFloat = 16
@@ -958,7 +986,7 @@ private struct LevelUpCard: View {
                 }
                 let unlocks = Shop.items.filter { $0.minLevel == level }
                 if !unlocks.isEmpty {
-                    Text("New in the shop: " + unlocks.prefix(6).map(\.emoji).joined(separator: " "))
+                    CoinGlyph.text("New in the shop: " + unlocks.prefix(6).map(\.emoji).joined(separator: " "))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

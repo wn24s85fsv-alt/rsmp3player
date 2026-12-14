@@ -998,7 +998,7 @@ struct LotteryView: View {
     private var scratchCard: some View {
         Button { withAnimation(.easeInOut(duration: 0.3)) { scratching = true } } label: {
             HStack(spacing: 14) {
-                Text("🪙").font(.system(size: 36))
+                CoinIcon(size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Scratch cards").font(.headline)
                     Text("Instant win up to 1,000 · \(ScratchCardView.price) coins each").font(.caption).foregroundStyle(.secondary)

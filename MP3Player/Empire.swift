@@ -585,7 +585,7 @@ struct RandomEvent: Identifiable {
         case .foxAteTrash:
             return .init(kind: kind, emoji: "🗑️", title: "Uh oh", text: "\(PetStore.shared.p.name) ate something from the trash.", choices: ["Oh no"])
         case .zoranBet:
-            return .init(kind: kind, emoji: "🪙", title: "Zoran's bet", text: "Zoran bets you 500 coins you can't win a coin flip.", choices: ["Accept", "Decline"], amount: 500)
+            return .init(kind: kind, emoji: "😈", title: "Zoran's bet", text: "Zoran bets you 500 coins you can't win a coin flip.", choices: ["Accept", "Decline"], amount: 500)
         }
     }
 
@@ -669,7 +669,7 @@ struct RandomEvent: Identifiable {
             if Bool.random() {
                 eco.earn(amount, .gambling, "Won Zoran's bet")
                 store.zoranRobbed(amount)
-                return "🪙 You won! +\(amount)"
+                return "🎉 You won! +\(amount)"
             }
             let n = min(amount, eco.balance)
             _ = eco.spend(n, .gambling, "Lost Zoran's bet")

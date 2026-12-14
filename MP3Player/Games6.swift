@@ -358,7 +358,7 @@ struct DonerStackGame: View {
                 Text("\(score)")
                     .font(.system(size: 60, weight: .black, design: .rounded))
                     .contentTransition(.numericText())
-                Text("best \(best) · 10 coins per layer").font(.caption).foregroundStyle(.secondary)
+                Text("best \(best) · 100 coins per layer").font(.caption).foregroundStyle(.secondary)
                 if perfectFlash {
                     Text(combo > 1 ? "PERFECT ×\(combo)" : "PERFECT")
                         .font(.system(size: 18, weight: .heavy, design: .rounded))
@@ -371,7 +371,7 @@ struct DonerStackGame: View {
                 if over {
                     VStack(spacing: 10) {
                         Text("it fell.").font(.system(size: 36, weight: .bold, design: .serif))
-                        if score > 0 { CoinAmount(amount: score * 10, size: 20, signed: true) }
+                        if score > 0 { CoinAmount(amount: score * 100, size: 20, signed: true) }
                         GameButton(title: "Again", icon: "arrow.clockwise") { reset() }
                             .frame(width: 200)
                     }
@@ -488,7 +488,7 @@ struct DonerStackGame: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { falling = nil }
         if score > best { best = score }
         if score > 0 {
-            Economy.shared.earn(score * 10, .games, "Döner stack (\(score) layers)")
+            Economy.shared.earn(score * 100, .games, "Döner stack (\(score) layers)")
         }
         Economy.shared.played("Döner stack", won: score >= 20)
     }

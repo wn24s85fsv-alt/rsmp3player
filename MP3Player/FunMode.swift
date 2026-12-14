@@ -229,7 +229,7 @@ struct FunView: View {
                     appTile("🏦", "Bank") { open(.bank) }
                     appTile("🎟️", "Lotto") { open(.lottery) }
                     appTile("🏘️", "Estate") { open(.estate) }
-                    appTile("🪙", "Crypto") { open(.crypto) }
+                    appTile("💹", "Crypto") { open(.crypto) }
                     appTile("😈", "Rivals") { open(.rival) }
                     appTile("🏆", "Trophies") { open(.trophies) }
                     appTile("🦹", "Heist") { open(.heist) }
@@ -238,7 +238,7 @@ struct FunView: View {
                 Text("games").font(.system(size: 15, weight: .light, design: .serif)).italic().foregroundStyle(.secondary)
                     .padding(.top, 8)
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
-                    GameTile("123") { open(.number) } content: {
+                    GameTile("123", coins: false) { open(.number) } content: {
                         Text("123").font(.system(size: 30, weight: .bold, design: .rounded))
                     }
                     GameTile("Blackjack") { open(.blackjack) } content: {
@@ -250,7 +250,7 @@ struct FunView: View {
                     GameTile("Coin flip") { open(.coin) } content: {
                         CoinFace(heads: false, size: 62)
                     }
-                    GameTile("8-ball") { open(.eightBall) } content: {
+                    GameTile("8-ball", coins: false) { open(.eightBall) } content: {
                         ZStack {
                             Circle().fill(Color.white.opacity(0.18))
                                 .overlay(Circle().strokeBorder(Color.white.opacity(0.4), lineWidth: 1))
@@ -271,7 +271,7 @@ struct FunView: View {
                     GameTile("Slots") { open(.slots) } content: {
                         Text("🎰").font(.system(size: 50))
                     }
-                    GameTile("Magic mirror") { open(.mirror) } content: {
+                    GameTile("Magic mirror", coins: false) { open(.mirror) } content: {
                         UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 5,
                                                bottomTrailingRadius: 5, topTrailingRadius: 20, style: .continuous)
                             .fill(LinearGradient(colors: [Color(red: 0.2, green: 0.25, blue: 0.33), Color(red: 0.06, green: 0.07, blue: 0.12)],
@@ -304,7 +304,7 @@ struct FunView: View {
                     GameTile("Double or nothing") { open(.double) } content: {
                         Text("2x/🖕").font(.system(size: 22, weight: .black, design: .rounded))
                     }
-                    GameTile("Tic-tac-toe") { open(.ticTacToe) } content: {
+                    GameTile("Tic-tac-toe", coins: false) { open(.ticTacToe) } content: {
                         VStack(spacing: 1) {
                             HStack(spacing: 1) { mini("♿"); mini(""); mini("🥙") }
                             HStack(spacing: 1) { mini(""); mini("♿"); mini("") }
@@ -312,7 +312,7 @@ struct FunView: View {
                         }
                         .background(Color.primary.opacity(0.35))
                     }
-                    GameTile("Döner clicker") { open(.doner) } content: {
+                    GameTile("Döner clicker", coins: false) { open(.doner) } content: {
                         ZStack {
                             Text("🥙").font(.system(size: 50))
                             Text("+1")
@@ -551,13 +551,16 @@ struct BackArrow: View {
 
 private struct GameTile<Content: View>: View {
     let title: String?
+    /// Games that win or pay ♿ coins get a little coin after their title.
+    let coins: Bool
     let action: () -> Void
     let content: () -> Content
     /// Colour of the small game titles (Settings › Games screen). Hex, default white.
     @AppStorage("games.titleColor") private var titleHex = "FFFFFF"
 
-    init(_ title: String? = nil, action: @escaping () -> Void, @ViewBuilder content: @escaping () -> Content) {
+    init(_ title: String? = nil, coins: Bool = true, action: @escaping () -> Void, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
+        self.coins = coins
         self.action = action
         self.content = content
     }
@@ -569,15 +572,18 @@ private struct GameTile<Content: View>: View {
                     .frame(width: 100, height: 100)
                     .themedSurface(cornerRadius: 24)
                 if let title {
-                    // same look as the "have fun!!!" intro: light serif italic
-                    Text(title.lowercased())
-                        .font(.system(size: 14, weight: .light, design: .serif))
-                        .italic()
-                        .tracking(0.3)
-                        .foregroundStyle(Color(hex: titleHex) ?? .white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(width: 104)
+                    HStack(spacing: 3) {
+                        // same look as the "have fun!!!" intro: light serif italic
+                        Text(title.lowercased())
+                            .font(.system(size: 14, weight: .light, design: .serif))
+                            .italic()
+                            .tracking(0.3)
+                            .foregroundStyle(Color(hex: titleHex) ?? .white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        if coins { CoinIcon(size: 12) }
+                    }
+                    .frame(width: 108)
                 }
             }
             .contentShape(Rectangle())
