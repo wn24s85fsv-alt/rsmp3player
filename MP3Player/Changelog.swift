@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.0.1", date: "Dec 14, 2026",
+            new: [],
+            removed: ["Döner Clicker is no longer part of the economy: no döner exchange, no XP, no clicker skins, no Frenzy in a can"]),
         ChangelogEntry(version: "7.0", date: "Dec 14, 2026",
             new: ["♿ coin economy: one wallet for the whole app, with income, spending, charts and every transaction",
                   "Earn coins by listening to music, playing games, daily bonuses, level ups, achievements and the döner exchange",

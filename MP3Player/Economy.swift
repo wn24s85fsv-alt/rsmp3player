@@ -16,7 +16,7 @@ enum CoinCategory: String, Codable, CaseIterable, Identifiable {
         case .bonus: return "Bonuses"
         case .boss: return "Boss fights"
         case .levels: return "Level ups"
-        case .exchange: return "Döner exchange"
+        case .exchange: return "Döner exchange (old)"
         case .achievements: return "Achievements"
         }
     }
@@ -198,15 +198,6 @@ enum Shop {
             list.append(ShopItem(id: s.0, name: s.1, emoji: s.2, price: s.3, category: .skins,
                                  desc: "Who flies in Flappy.", kind: .equip(.flappy), minLevel: s.4))
         }
-        let clicker: [(String, String, String, Int, Int)] = [
-            ("clicker.burrito", "Burrito", "🌯", 300, 2), ("clicker.pizza", "Pizza", "🍕", 300, 2),
-            ("clicker.burger", "Burger", "🍔", 500, 4), ("clicker.fox", "Fox", "🦊", 800, 6)
-        ]
-        for s in clicker {
-            list.append(ShopItem(id: s.0, name: s.1, emoji: s.2, price: s.3, category: .skins,
-                                 desc: "The big thing you tap in Döner Clicker.", kind: .equip(.clicker), minLevel: s.4))
-        }
-
         // Themes: exclusive glass colours + intro styles
         let tints: [(String, String, String, Int, Int)] = [
             ("Gold rush", "D4AF37", "🪙", 400, 2), ("Toxic", "39FF14", "☢️", 500, 3), ("Blood moon", "8A0303", "🩸", 500, 3),
@@ -262,8 +253,6 @@ enum Shop {
                              desc: "Double XP for 30 minutes.", kind: .consumable, minLevel: 3))
         list.append(ShopItem(id: "boost.coins", name: "Coin magnet", emoji: "🧲", price: 600, category: .boosts,
                              desc: "Double coins from listening for 1 hour.", kind: .consumable, minLevel: 3))
-        list.append(ShopItem(id: "boost.frenzy", name: "Frenzy in a can", emoji: "🥫", price: 400, category: .boosts,
-                             desc: "Starts a ×7 frenzy next time you open Döner Clicker.", kind: .consumable, minLevel: 2))
         list.append(ShopItem(id: "boost.lucky", name: "Lucky clover", emoji: "🍀", price: 1500, category: .boosts,
                              desc: "Your next 10 gambling wins pay 10 % more.", kind: .consumable, minLevel: 6))
         return list
@@ -338,7 +327,6 @@ enum AppAchievements {
             ("shopBuys", 100, "Shopaholic", "Buy 100 things in the shop.", "🛍️", 1000),
             ("dailyStreak", 7, "One week", "Claim the daily bonus 7 days in a row.", "📅", 500),
             ("dailyStreak", 30, "Loyal", "Claim the daily bonus 30 days in a row.", "💎", 3000),
-            ("exchanged", 1000, "Döner trader", "Exchange döner for 1,000 coins.", "🔁", 300),
             ("snakeCoins", 100, "Snake charmer", "Earn 100 coins in Snake.", "🐍", 200),
             ("flappyCoins", 100, "Frequent flyer", "Earn 100 coins in Flappy.", "✈️", 200),
             ("russianSurvived", 20, "Nine lives", "Survive Russian roulette 20 times.", "😮‍💨", 400),
@@ -397,6 +385,25 @@ final class Economy: ObservableObject {
             s = Saved()
             s.history = [CoinTransaction(date: Date(), amount: 500, category: .bonus, note: "Welcome gift")]
             s.items = ["food.doner": 3, "food.apple": 2]
+        }
+        refundRemovedItems()
+    }
+
+    /// Clicker skins and Frenzy cans were removed from the shop: give the coins back.
+    private func refundRemovedItems() {
+        let removed: [String: Int] = ["clicker.burrito": 300, "clicker.pizza": 300, "clicker.burger": 500,
+                                      "clicker.fox": 800, "boost.frenzy": 400]
+        var refund = 0
+        for (id, price) in removed {
+            if let n = s.items[id], n > 0 { refund += n * price }
+            s.items[id] = nil
+        }
+        if s.equipped["clicker"] != nil { s.equipped["clicker"] = nil }
+        if s.pendingFrenzy { refund += 400; s.pendingFrenzy = false }
+        if refund > 0 {
+            s.balance += refund
+            s.history.insert(CoinTransaction(date: Date(), amount: refund, category: .shop, note: "Refund: removed clicker items"), at: 0)
+            save()
         }
     }
 
@@ -670,18 +677,10 @@ final class Economy: ObservableObject {
         case "boost.xp": s.xpBoostUntil = max(s.xpBoostUntil ?? Date(), Date()).addingTimeInterval(30 * 60)
         case "boost.coins": s.coinBoostUntil = max(s.coinBoostUntil ?? Date(), Date()).addingTimeInterval(3600)
         case "boost.lucky": s.luckyWins += 10
-        case "boost.frenzy": s.pendingFrenzy = true
         default: break
         }
         show("Boost active!")
         save()
-    }
-
-    func takePendingFrenzy() -> Bool {
-        guard s.pendingFrenzy else { return false }
-        s.pendingFrenzy = false
-        save()
-        return true
     }
 
     // MARK: Boss

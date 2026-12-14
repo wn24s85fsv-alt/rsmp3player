@@ -258,9 +258,6 @@ final class DonerGame: ObservableObject {
             }
         }
         s.lastSave = Date()
-        if Economy.shared.takePendingFrenzy() {
-            frenzyUntil = Date().addingTimeInterval(77)
-        }
     }
 
     // MARK: Numbers
@@ -331,7 +328,6 @@ final class DonerGame: ObservableObject {
         recentTaps.append(now)
         recentTaps.removeAll { now.timeIntervalSince($0) > 1 }
         if recentTaps.count >= 15 { speedEater = true }
-        if s.clicks % 100 == 0 { Economy.shared.addXP(4, "Games") }
         return value
     }
 
@@ -340,7 +336,6 @@ final class DonerGame: ObservableObject {
         guard s.doner >= price else { return }
         s.doner -= price
         s.owned[b.id, default: 0] += buyAmount
-        Economy.shared.addXP(buyAmount, "Games")
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         checkAchievements()
     }
@@ -349,7 +344,6 @@ final class DonerGame: ObservableObject {
         guard s.doner >= u.cost, !bought.contains(u.id) else { return }
         s.doner -= u.cost
         bought.insert(u.id)
-        Economy.shared.addXP(3, "Games")
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         checkAchievements()
     }
@@ -373,22 +367,6 @@ final class DonerGame: ObservableObject {
             show("Tap frenzy! Taps ×777 for \(Int(13 * long)) seconds")
         }
         checkAchievements()
-    }
-
-    /// How many döner one ♿ coin costs: one minute of your production (at least 1,000).
-    var exchangeRate: Double { max(1_000, baseDps * globalMultiplier * 60) }
-
-    var exchangeableCoins: Int { Int(s.doner / exchangeRate) }
-
-    func exchange() {
-        let coins = exchangeableCoins
-        guard coins > 0 else { return }
-        s.doner -= Double(coins) * exchangeRate
-        Economy.shared.earn(coins, .exchange, "Sold \(Self.format(Double(coins) * exchangeRate)) döner")
-        Economy.shared.count("exchanged", by: Double(coins))
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        show("+\(coins) ♿ coins")
-        save()
     }
 
     func sellEmpire() {
@@ -604,7 +582,7 @@ struct DonerClickerGame: View {
                 ShineRays()
                     .frame(width: g.size.height * 1.1, height: g.size.height * 1.1)
                     .allowsHitTesting(false)
-                Text(Economy.shared.skin(.clicker, default: "🥙"))
+                Text("🥙")
                     .font(.system(size: g.size.height * 0.55))
                     .shadow(color: .black.opacity(0.4), radius: 14, y: 8)
                     .scaleEffect(squish ? 0.9 : 1)
@@ -759,29 +737,6 @@ struct DonerClickerGame: View {
             statRow("Time played", StatsView.duration(game.s.played))
             statRow("Golden spits", "\(game.s.spits) (+\(game.s.spits) %)")
 
-            VStack(spacing: 8) {
-                Text("🔁 Döner exchange").font(.headline)
-                Text("1 ♿ coin = \(DonerGame.format(game.exchangeRate)) döner (one minute of your production)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                Button { game.exchange() } label: {
-                    HStack(spacing: 6) {
-                        Text("Sell döner for")
-                        CoinAmount(amount: game.exchangeableCoins, size: 15)
-                    }
-                    .font(.subheadline.weight(.bold))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .background { LiquidGlassBackground(cornerRadius: 16, tint: .yellow, strong: false) }
-                }
-                .buttonStyle(PlopButtonStyle())
-                .disabled(game.exchangeableCoins == 0)
-                .opacity(game.exchangeableCoins == 0 ? 0.4 : 1)
-            }
-            .padding(16)
-            .themedSurface(cornerRadius: 20)
-            .padding(.top, 6)
 
             VStack(spacing: 8) {
                 Text("🍢 Sell your empire").font(.headline)
