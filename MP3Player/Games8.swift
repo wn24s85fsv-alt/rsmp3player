@@ -1108,6 +1108,11 @@ struct BasketballGame: View {
             GeometryReader { geo in
                 Canvas { ctx, size in
                     let hx = model.hoopX, hy = model.hoopY
+                    // read everything up front: the helpers below can't touch the model directly
+                    let ballPoint = model.ball
+                    let ballSize = model.ballR * 2 * model.ballScale
+                    let rimHalf = model.rimHalf
+                    let behind = model.behindRim
                     // backboard
                     let board = CGRect(x: hx - 64, y: hy - 96, width: 128, height: 84)
                     ctx.fill(Path(roundedRect: board, cornerRadius: 6), with: .color(.white.opacity(0.12)))
@@ -1115,10 +1120,10 @@ struct BasketballGame: View {
                     ctx.stroke(Path(CGRect(x: hx - 24, y: hy - 52, width: 48, height: 36)), with: .color(.white.opacity(0.6)), lineWidth: 2)
 
                     func drawBall(_ c: inout GraphicsContext) {
-                        c.draw(Text("🏀").font(.system(size: model.ballR * 2 * model.ballScale)), at: model.ball)
+                        c.draw(Text("🏀").font(.system(size: ballSize)), at: ballPoint)
                     }
                     func drawRim(_ c: inout GraphicsContext) {
-                        let rim = CGRect(x: hx - model.rimHalf, y: hy - 7, width: model.rimHalf * 2, height: 14)
+                        let rim = CGRect(x: hx - rimHalf, y: hy - 7, width: rimHalf * 2, height: 14)
                         var net = Path()
                         for i in 0...6 {
                             let x = rim.minX + rim.width * CGFloat(i) / 6
@@ -1128,7 +1133,7 @@ struct BasketballGame: View {
                         c.stroke(net, with: .color(.white.opacity(0.55)), lineWidth: 1.5)
                         c.stroke(Path(ellipseIn: rim), with: .color(Color(red: 1, green: 0.45, blue: 0.1)), lineWidth: 4)
                     }
-                    if model.behindRim {
+                    if behind {
                         drawBall(&ctx)
                         drawRim(&ctx)
                     } else {
