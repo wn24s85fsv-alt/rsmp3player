@@ -15,12 +15,14 @@ struct ContentView: View {
     @State private var funIntro = false
     @State private var knockoutBlur: CGFloat = 0
     @State private var showSearch = false
+    @AppStorage("ghostMode") private var ghost = false
+    @State private var ghostFlash = false
 
     var body: some View {
         ZStack {
             NavigationStack(path: $path) {
                 HomeView(onHold: openStats, onTripleTap: startFun, onWrapped: { showWrapped = true },
-                         onSearch: openSearch) { playlist in
+                         onSearch: openSearch, ghost: ghost) { playlist in
                     // a 3-second hold that started on a cover shouldn't also open it
                     guard Date().timeIntervalSince(lastHold) > 1 else { return }
                     path.append(playlist)
@@ -48,6 +50,13 @@ struct ContentView: View {
             .blur(radius: showWelcome ? 24 : knockoutBlur)
             .opacity(showFun ? 0 : 1)
             .allowsHitTesting(!showWelcome && !showFun && !funIntro)
+
+            if ghostFlash {
+                Text("👻")
+                    .font(.system(size: 90))
+                    .transition(.scale(scale: 0.4).combined(with: .opacity))
+                    .allowsHitTesting(false)
+            }
 
             if showSearch {
                 HomeSearch(onClose: closeSearch) { playlist in
@@ -83,6 +92,10 @@ struct ContentView: View {
         .fullScreenCover(isPresented: $showStats) { StatsView() }
         .fullScreenCover(isPresented: $showWrapped) { WrappedView { showWrapped = false } }
         .onShake { openSettings() }
+        .onReceive(NotificationCenter.default.publisher(for: .ghostToggle)) { _ in toggleGhost() }
+        .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { GhostGesture.shared.install() }
+        }
         .task { await updater.check() }
         .onChange(of: scenePhase) { _, phase in
             player.stats.setForeground(phase == .active)
@@ -95,9 +108,23 @@ struct ContentView: View {
         }
     }
 
+    /// Ghost mode: three-finger double-tap on the home screen hides every playlist.
+    private func toggleGhost() {
+        guard path.isEmpty, !showSearch, !showWelcome, !showSettings, !showPlayer, !showStats,
+              !showFun, !funIntro, !showWrapped else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation(.easeInOut(duration: 0.45)) {
+            ghost.toggle()
+            ghostFlash = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            withAnimation(.easeOut(duration: 0.4)) { ghostFlash = false }
+        }
+    }
+
     /// Pull the home screen down to search.
     private func openSearch() {
-        guard path.isEmpty, !showSearch, !showWelcome, !showFun, !funIntro else { return }
+        guard path.isEmpty, !showSearch, !ghost, !showWelcome, !showFun, !funIntro else { return }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showSearch = true }
     }
@@ -141,6 +168,7 @@ struct HomeView: View {
     let onTripleTap: () -> Void
     let onWrapped: () -> Void
     let onSearch: () -> Void
+    var ghost = false
     let onOpen: (Playlist) -> Void
     @State private var pullArmed = true
 
@@ -151,7 +179,7 @@ struct HomeView: View {
         GeometryReader { geo in
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 16) {
-                    ForEach(player.playlists) { playlist in
+                    ForEach(ghost ? [] : player.playlists) { playlist in
                         Button { onOpen(playlist) } label: {
                             CoverTile(playlist: playlist)
                         }

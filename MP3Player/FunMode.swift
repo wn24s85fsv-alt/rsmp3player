@@ -4,7 +4,7 @@ import SwiftUI
 struct FunView: View {
     let onBack: () -> Void
 
-    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe }
+    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe, doner, snake, fortune }
     @State private var game: Game?
 
     private let columns = Array(repeating: GridItem(.fixed(100), spacing: 18), count: 3)
@@ -38,6 +38,12 @@ struct FunView: View {
                 DoubleOrNothingGame { open(nil) }.transition(.opacity)
             case .ticTacToe?:
                 TicTacToeGame { open(nil) }.transition(.opacity)
+            case .doner?:
+                DonerClickerGame { open(nil) }.transition(.opacity)
+            case .snake?:
+                SnakeGame { open(nil) }.transition(.opacity)
+            case .fortune?:
+                FortuneCookieGame { open(nil) }.transition(.opacity)
             }
         }
     }
@@ -58,6 +64,7 @@ struct FunView: View {
             ThemeBackground()
             VStack(alignment: .leading, spacing: 28) {
                 BackArrow(action: onBack)
+                ScrollView(showsIndicators: false) {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
                     GameTile { open(.number) } content: {
                         Text("123").font(.system(size: 30, weight: .bold, design: .rounded))
@@ -133,8 +140,31 @@ struct FunView: View {
                         }
                         .background(Color.primary.opacity(0.35))
                     }
+                    GameTile { open(.doner) } content: {
+                        ZStack {
+                            Text("🥙").font(.system(size: 50))
+                            Text("+1")
+                                .font(.system(size: 17, weight: .heavy, design: .rounded))
+                                .shadow(color: .black.opacity(0.6), radius: 2)
+                                .offset(x: 26, y: -26)
+                        }
+                    }
+                    GameTile { open(.snake) } content: {
+                        HStack(spacing: 2) {
+                            ForEach(0..<2, id: \.self) { _ in
+                                RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.16, green: 0.42, blue: 0.86)).frame(width: 14, height: 14)
+                            }
+                            Text("♿").font(.system(size: 20))
+                            Text("🥙").font(.system(size: 18)).padding(.leading, 4)
+                        }
+                    }
+                    GameTile { open(.fortune) } content: {
+                        Text("🥠").font(.system(size: 50))
+                    }
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.bottom, 30)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
