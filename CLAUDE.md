@@ -59,7 +59,8 @@ CI details:
 **Music player**
 - **Player.swift:** library (folders = playlists, the image in a folder = its cover; `Inbox` and `RSFormat` are
   ignored). It also contains:
-  - The AVAudioEngine chain: 2 decks → mixer → boost → varispeed → 10-band EQ → reverb → StereoFX → limiter.
+  - The AVAudioEngine chain: 2 decks → mixer → boost → varispeed → 10-band EQ → nightcore sparkle EQ → reverb →
+    StereoFX → limiter. Speed comes from `PlaybackSettings.effectiveSpeed` (nightcore and slowed are exclusive).
   - Crossfade, gapless, smooth pause, smart shuffle, sleep timer, resume, favourites, remote commands, animated covers.
   - It calls `Economy.shared.listened(seconds:)`.
 - **Sound.swift:** PlaybackSettings and loudness leveling.
@@ -75,7 +76,7 @@ CI details:
 - **Search.swift**, **Gravity.swift** (tilt physics home screen), **Shake.swift** (shake, ghost gesture, dynamic
   "welcome back." intro), **Theme.swift** (themes, Liquid Glass, `LiquidGlassBackground`, colour from cover).
 - **SettingsView.swift:** dropdown cards in this order: Updates (+ update log), Themes, EQ, Crossfade, Slowed+reverb,
-  Leveling, Sleep timer, Resume, Playback, 8D, Boost, Width, Vinyl, Vocals, Formatter, MP4.
+  Nightcore, Leveling, Sleep timer, Resume, Playback, 8D, Boost, Width, Vinyl, Vocals, Formatter, MP4.
 - **FormatterView.swift** + **TagEditor.swift:** ID3/FLAC tag editor for files in `RSFormat`.
   - The purple "Artist & album to all songs" button copies only artist and album.
 - **Updater.swift**, **Changelog.swift**, **VideoPlayer.swift** (MP4 player, AppDelegate orientation),
@@ -90,6 +91,11 @@ CI details:
 - **Games4.swift:** guess the song, Flappy, double or nothing, tic-tac-toe. Also holds `GameButton`.
 - **Games5.swift:** Snake (smooth, wraps through walls), daily fortune cookie, `SeededRandom`.
 - **Games6.swift:** Mines, Crash, Döner stack. **DonerClicker.swift:** Cookie-Clicker-style, outside the economy.
+- **Games7.swift:** gambling: Hi-Lo, Onion tower, Limbo, Dice, Plinko, Video poker (`PokerHand`), Shell game, Hot
+  potato, Wheel (`MultiplierWheel`), Coin pusher (pile saved in `pusher.pile`). Also holds `hapticTap`, `hapticNote`,
+  `OptionPill`, `RoundResult`. `CardFace` / `CardBack` from Games.swift are shared.
+- **Games8.swift:** skill games that `earn(…, .games, …)`: Döner rush, Meat slicer, Endless roller, Cover memory, Lock
+  picker (CoreMotion tilt + haptics), Basketball.
 - **BossFight.swift:** three onion bosses, bullet-hell, gear from the shop. **Pet.swift:** 🦊 pet with rooms, needs,
   5 evolution stages. **Diary.swift:** entries, pinned songs, Face ID lock.
 

@@ -12,7 +12,20 @@ final class PlaybackSettings: ObservableObject {
         var target: Double { [-20, -16, -12][rawValue] }
     }
 
-    @Published var slowed: Bool { didSet { save("slowed", slowed) } }
+    @Published var slowed: Bool {
+        didSet {
+            if slowed && nightcore { nightcore = false }     // only one of the two at a time
+            save("slowed", slowed)
+        }
+    }
+    @Published var nightcore: Bool {
+        didSet {
+            if nightcore && slowed { slowed = false }
+            save("nightcore", nightcore)
+        }
+    }
+    @Published var nightcoreSpeed: Double { didSet { save("nightcoreSpeed", nightcoreSpeed) } }   // 1.10 … 1.50
+    @Published var sparkle: Double { didSet { save("sparkle", sparkle) } }                         // 0 … 1
     @Published var speed: Double { didSet { save("speed", speed) } }          // 0.70 … 1.25
     @Published var reverb: Double { didSet { save("reverb", reverb) } }       // 0 … 1
     @Published var leveling: Bool { didSet { save("leveling", leveling) } }
@@ -37,6 +50,9 @@ final class PlaybackSettings: ObservableObject {
     init() {
         let d = UserDefaults.standard
         slowed = d.object(forKey: "pb.slowed") as? Bool ?? false
+        nightcore = d.object(forKey: "pb.nightcore") as? Bool ?? false
+        nightcoreSpeed = d.object(forKey: "pb.nightcoreSpeed") as? Double ?? 1.3
+        sparkle = d.object(forKey: "pb.sparkle") as? Double ?? 0.5
         speed = d.object(forKey: "pb.speed") as? Double ?? 0.85
         reverb = d.object(forKey: "pb.reverb") as? Double ?? 0.4
         leveling = d.object(forKey: "pb.leveling") as? Bool ?? false
@@ -69,6 +85,20 @@ final class PlaybackSettings: ObservableObject {
         guard slowed else { return "Off" }
         return String(format: "%.2f×", speed)
     }
+
+    func applyNightcore(speed: Double, sparkle: Double) {
+        nightcoreSpeed = speed
+        self.sparkle = sparkle
+        nightcore = true
+    }
+
+    var nightcoreSummary: String {
+        guard nightcore else { return "Off" }
+        return String(format: "%.2f×", nightcoreSpeed)
+    }
+
+    /// Speed the player should run at right now.
+    var effectiveSpeed: Double { nightcore ? nightcoreSpeed : (slowed ? speed : 1) }
 }
 
 /// Measures how loud each song is (once) and remembers it.

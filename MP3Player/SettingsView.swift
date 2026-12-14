@@ -94,6 +94,7 @@ struct SettingsView: View {
                     .themedSurface(cornerRadius: 20)
 
                     SlowedSection()
+                    NightcoreSection()
                     LevelingSection()
                     SleepTimerSection()
                     ResumeSection()
@@ -602,6 +603,55 @@ private struct SlowedContent: View {
             .opacity(settings.slowed ? 1 : 0.4)
 
             Text("Slower speeds also make voices deeper, like the classic slowed edits.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Nightcore
+
+private struct NightcoreSection: View {
+    @EnvironmentObject private var player: Player
+    var body: some View { NightcoreContent(settings: player.settings) }
+}
+
+private struct NightcoreContent: View {
+    @ObservedObject var settings: PlaybackSettings
+
+    private func isPreset(_ speed: Double, _ sparkle: Double) -> Bool {
+        settings.nightcore && abs(settings.nightcoreSpeed - speed) < 0.001 && abs(settings.sparkle - sparkle) < 0.001
+    }
+
+    var body: some View {
+        DropdownCard(icon: "hare", title: "Nightcore", value: settings.nightcoreSummary) {
+            Toggle("On", isOn: $settings.nightcore).font(.subheadline.weight(.semibold))
+
+            HStack(spacing: 8) {
+                Chip(title: "Light", selected: isPreset(1.15, 0.3)) { settings.applyNightcore(speed: 1.15, sparkle: 0.3) }
+                Chip(title: "Classic", selected: isPreset(1.3, 0.5)) { settings.applyNightcore(speed: 1.3, sparkle: 0.5) }
+                Chip(title: "Extreme", selected: isPreset(1.45, 0.8)) { settings.applyNightcore(speed: 1.45, sparkle: 0.8) }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Speed").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text(String(format: "%.2f×", settings.nightcoreSpeed)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                Slider(value: $settings.nightcoreSpeed, in: 1.1...1.5, step: 0.01)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Sparkle").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text("\(Int((settings.sparkle * 100).rounded())) %").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                Slider(value: $settings.sparkle, in: 0...1, step: 0.01)
+            }
+            .disabled(!settings.nightcore)
+            .opacity(settings.nightcore ? 1 : 0.4)
+
+            Text("Faster and higher, like the classic nightcore edits. Sparkle adds bright highs and a bit of bass punch. Turning it on switches Slowed + reverb off.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

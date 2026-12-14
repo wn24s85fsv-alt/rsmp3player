@@ -74,13 +74,15 @@ final class Player: NSObject, ObservableObject {
     }
 
     // Audio engine:
-    // two decks (crossfade) → deck mixer → leveling boost → speed → 10-band EQ → reverb → limiter → output
+    // two decks (crossfade) → deck mixer → leveling boost → speed → 10-band EQ → nightcore shine → reverb → limiter → output
     private let engine = AVAudioEngine()
     private let decks = [AVAudioPlayerNode(), AVAudioPlayerNode()]
     private let deckMixer = AVAudioMixerNode()
     private let boostNode = AVAudioUnitEQ(numberOfBands: 1)
     private let varispeed = AVAudioUnitVarispeed()
     let eqNode = AVAudioUnitEQ(numberOfBands: 10)
+    /// Nightcore shine: a little bass punch and bright highs.
+    private let sparkleNode = AVAudioUnitEQ(numberOfBands: 2)
     private let reverb = AVAudioUnitReverb()
     private let limiter = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(
         componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_PeakLimiter,
@@ -163,7 +165,7 @@ final class Player: NSObject, ObservableObject {
         Player.shared = self
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         prepareFolder()
-        [deckMixer, boostNode, varispeed, eqNode, reverb, limiter].forEach { engine.attach($0) }
+        [deckMixer, boostNode, varispeed, eqNode, sparkleNode, reverb, limiter].forEach { engine.attach($0) }
         decks.forEach { engine.attach($0) }
         let hw = engine.mainMixerNode.outputFormat(forBus: 0).sampleRate
         let busFormat = AVAudioFormat(standardFormatWithSampleRate: hw > 0 ? hw : 44_100, channels: 2)
@@ -171,13 +173,22 @@ final class Player: NSObject, ObservableObject {
         engine.connect(deckMixer, to: boostNode, format: busFormat)
         engine.connect(boostNode, to: varispeed, format: busFormat)
         engine.connect(varispeed, to: eqNode, format: busFormat)
-        engine.connect(eqNode, to: reverb, format: busFormat)
+        engine.connect(eqNode, to: sparkleNode, format: busFormat)
+        engine.connect(sparkleNode, to: reverb, format: busFormat)
         engine.connect(reverb, to: limiter, format: busFormat)
         engine.connect(limiter, to: engine.mainMixerNode, format: busFormat)
         for (i, deck) in decks.enumerated() {
             engine.connect(deck, to: deckMixer, fromBus: 0, toBus: i, format: busFormat)
         }
         boostNode.bands[0].bypass = true
+        let bass = sparkleNode.bands[0]
+        bass.filterType = .lowShelf
+        bass.frequency = 90
+        bass.bypass = false
+        let air = sparkleNode.bands[1]
+        air.filterType = .highShelf
+        air.frequency = 7500
+        air.bypass = false
         reverb.loadFactoryPreset(.largeHall2)
         settings.onChange = { [weak self] in self?.applyEffects() }
         loudness.onMeasured = { [weak self] url in self?.loudnessMeasured(url) }
@@ -489,11 +500,17 @@ final class Player: NSObject, ObservableObject {
 
     private func applyEffects() {
         cancelGapless()
-        let target = settings.slowed ? settings.speed : 1
+        let target = settings.effectiveSpeed
         playbackRate = target
         rampRate(to: Float(target))
         reverb.wetDryMix = Float(settings.reverb * 60)
         reverb.bypass = !settings.slowed || settings.reverb < 0.01
+        // nightcore shine; the gain drop keeps it from getting louder overall
+        let shine = Float(settings.sparkle)
+        sparkleNode.bands[0].gain = 3 * shine
+        sparkleNode.bands[1].gain = 6 * shine
+        sparkleNode.globalGain = -2.5 * shine
+        sparkleNode.bypass = !settings.nightcore || settings.sparkle < 0.01
         boostNode.globalGain = settings.leveling ? 9 : 0
         if let fx = stereoFX {
             fx.params[0] = Float(settings.stereoWidth)

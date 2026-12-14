@@ -358,7 +358,13 @@ enum AppAchievements {
             ("heists", 1, "Smooth criminal", "Pull off your first heist.", "🦹", 400),
             ("heists", 10, "Ocean's ten", "Pull off 10 heists.", "💼", 3000),
             ("duelsWon", 1, "Onion crusher", "Beat Zwiebel Zoran in a weekly duel.", "🥊", 800),
-            ("keysFound", 5, "Treasure hunter", "Find the black market key 5 times.", "🗝️", 1000)
+            ("keysFound", 5, "Treasure hunter", "Find the black market key 5 times.", "🗝️", 1000),
+            ("towerTop", 1, "Top of the tower", "Reach the top of the onion tower.", "🗼", 500),
+            ("royalFlush", 1, "Royal flush", "Hit a royal flush in video poker.", "👑", 3000),
+            ("rushOrders", 100, "Döner chef", "Serve 100 orders in Döner rush.", "🧑‍🍳", 500),
+            ("memoryPerfect", 1, "Photographic memory", "Clear cover memory in 8 moves.", "🧠", 800),
+            ("safesCracked", 10, "Safecracker", "Crack 10 safes in the lock picker.", "🔐", 600),
+            ("hoopStreak", 10, "On fire", "Score 10 baskets in a row.", "🏀", 600)
         ]
         for c in counters {
             list.append(.init(id: "cnt.\(c.0).\(Int(c.1))", name: c.2, desc: c.3, emoji: c.4, reward: c.5,

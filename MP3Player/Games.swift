@@ -441,7 +441,7 @@ private struct FlipCard: View, Animatable {
     }
 }
 
-private struct CardFace: View {
+struct CardFace: View {
     let card: PlayingCard
 
     var body: some View {
@@ -480,7 +480,7 @@ private struct CardFace: View {
     }
 }
 
-private struct CardBack: View {
+struct CardBack: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 8, style: .continuous)
             .fill(Color.white)

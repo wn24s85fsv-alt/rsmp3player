@@ -4,7 +4,9 @@ import SwiftUI
 struct FunView: View {
     let onBack: () -> Void
 
-    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe, doner, snake, fortune, wallet, shop, profile, pet, boss, diary, mines, crash, stack, stocks, bank, lottery, secret, estate, crypto, rival, trophies, heist }
+    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe, doner, snake, fortune, wallet, shop, profile, pet, boss, diary, mines, crash, stack, stocks, bank, lottery, secret, estate, crypto, rival, trophies, heist,
+                hilo, tower, limbo, dice, plinko, poker, shell, potato, wheel, pusher,
+                rush, slicer, roller, memory, lockpick, hoops }
     @State private var game: Game?
     @State private var shopStart = ShopCategory.pet
     @State private var shopReturn: Game?
@@ -83,6 +85,38 @@ struct FunView: View {
                 TrophyRoomView { open(nil) }.transition(.opacity)
             case .heist?:
                 HeistView { open(nil) }.transition(.opacity)
+            case .hilo?:
+                HiLoGame { open(nil) }.transition(.opacity)
+            case .tower?:
+                OnionTowerGame { open(nil) }.transition(.opacity)
+            case .limbo?:
+                LimboGame { open(nil) }.transition(.opacity)
+            case .dice?:
+                DiceGame { open(nil) }.transition(.opacity)
+            case .plinko?:
+                PlinkoGame { open(nil) }.transition(.opacity)
+            case .poker?:
+                VideoPokerGame { open(nil) }.transition(.opacity)
+            case .shell?:
+                ShellGame { open(nil) }.transition(.opacity)
+            case .potato?:
+                HotPotatoGame { open(nil) }.transition(.opacity)
+            case .wheel?:
+                MultiplierWheelGame { open(nil) }.transition(.opacity)
+            case .pusher?:
+                CoinPusherGame { open(nil) }.transition(.opacity)
+            case .rush?:
+                DonerRushGame { open(nil) }.transition(.opacity)
+            case .slicer?:
+                MeatSlicerGame { open(nil) }.transition(.opacity)
+            case .roller?:
+                EndlessRollerGame { open(nil) }.transition(.opacity)
+            case .memory?:
+                CoverMemoryGame { open(nil) }.transition(.opacity)
+            case .lockpick?:
+                LockPickerGame { open(nil) }.transition(.opacity)
+            case .hoops?:
+                BasketballGame { open(nil) }.transition(.opacity)
             }
         }
         .overlay { EventOverlay() }
@@ -125,6 +159,13 @@ struct FunView: View {
 
     private func open(_ newGame: Game?) {
         withAnimation(.easeInOut(duration: 0.3)) { game = newGame }
+    }
+
+    private func memoryMini(_ mark: String) -> some View {
+        Text(mark)
+            .font(.system(size: 16, weight: .bold, design: .rounded))
+            .frame(width: 30, height: 30)
+            .background(Color(red: 0.35, green: 0.2, blue: 0.6).opacity(0.8), in: RoundedRectangle(cornerRadius: 6))
     }
 
     private func mini(_ mark: String) -> some View {
@@ -302,6 +343,7 @@ struct FunView: View {
                             RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.93, green: 0.78, blue: 0.5)).frame(width: 60, height: 12)
                         }
                     }
+                    newTiles
                 }
                 .frame(maxWidth: .infinity)
                 SecretKey(spot: .hub)
@@ -311,6 +353,118 @@ struct FunView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
+        }
+    }
+
+    /// The v7.3 games, kept in their own builder so the hub type-checks quickly.
+    @ViewBuilder private var newTiles: some View {
+        GameTile { open(.hilo) } content: {
+            ZStack {
+                MiniCard(label: "7", suit: "♦")
+                VStack(spacing: 30) {
+                    Image(systemName: "arrowtriangle.up.fill")
+                    Image(systemName: "arrowtriangle.down.fill")
+                }
+                .font(.system(size: 14))
+                .offset(x: 30)
+            }
+        }
+        GameTile { open(.tower) } content: {
+            VStack(spacing: 3) {
+                ForEach(0..<4, id: \.self) { row in
+                    HStack(spacing: 3) {
+                        ForEach(0..<3, id: \.self) { col in
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(Color.white.opacity(0.18))
+                                .frame(width: 18, height: 12)
+                                .overlay { if row == 0 && col == 1 { Text("🧅").font(.system(size: 10)) } }
+                        }
+                    }
+                }
+            }
+        }
+        GameTile { open(.limbo) } content: {
+            Text("×2.00").font(.system(size: 26, weight: .black, design: .rounded)).foregroundStyle(.green)
+        }
+        GameTile { open(.dice) } content: {
+            Text("🎲").font(.system(size: 50))
+        }
+        GameTile { open(.plinko) } content: {
+            VStack(spacing: 5) {
+                ForEach(1..<5, id: \.self) { n in
+                    HStack(spacing: 9) {
+                        ForEach(0..<n, id: \.self) { _ in Circle().fill(Color.white.opacity(0.7)).frame(width: 5, height: 5) }
+                    }
+                }
+            }
+            .overlay(alignment: .top) {
+                Circle().fill(Color(red: 1, green: 0.82, blue: 0.3)).frame(width: 11, height: 11).offset(x: 5, y: -12)
+            }
+        }
+        GameTile { open(.poker) } content: {
+            ZStack {
+                MiniCard(label: "J", suit: "♠").rotationEffect(.degrees(-14)).offset(x: -14)
+                MiniCard(label: "Q", suit: "♥").rotationEffect(.degrees(0))
+                MiniCard(label: "K", suit: "♠").rotationEffect(.degrees(14)).offset(x: 14)
+            }
+        }
+        GameTile { open(.shell) } content: {
+            HStack(spacing: 3) {
+                ForEach(0..<3, id: \.self) { _ in
+                    CupShape().fill(Color(red: 0.8, green: 0.18, blue: 0.18)).frame(width: 24, height: 30)
+                }
+            }
+            .overlay(alignment: .bottom) { Text("🥙").font(.system(size: 14)).offset(y: 16) }
+        }
+        GameTile { open(.potato) } content: {
+            ZStack {
+                Text("🧅").font(.system(size: 46))
+                Text("🔥").font(.system(size: 24)).offset(y: -26)
+            }
+        }
+        GameTile { open(.wheel) } content: {
+            MultiplierWheel(size: 70, labels: false)
+        }
+        GameTile { open(.pusher) } content: {
+            ZStack {
+                CoinIcon(size: 30).offset(x: -13, y: 9)
+                CoinIcon(size: 30).offset(x: 13, y: 9)
+                CoinIcon(size: 30).offset(y: -11)
+            }
+        }
+        GameTile { open(.rush) } content: {
+            ZStack {
+                Text("🧑‍🍳").font(.system(size: 42)).offset(x: -10, y: -4)
+                Text("🥙").font(.system(size: 26)).offset(x: 20, y: 18)
+            }
+        }
+        GameTile { open(.slicer) } content: {
+            ZStack {
+                Text("🍖").font(.system(size: 42)).offset(x: -10, y: 6)
+                Text("🔪").font(.system(size: 30)).offset(x: 20, y: -16)
+            }
+        }
+        GameTile { open(.roller) } content: {
+            HStack(spacing: 0) {
+                Text("💨").font(.system(size: 20))
+                Text("♿").font(.system(size: 40))
+                Text("🧅").font(.system(size: 18)).offset(y: 10)
+            }
+        }
+        GameTile { open(.memory) } content: {
+            VStack(spacing: 4) {
+                HStack(spacing: 4) { memoryMini("?"); memoryMini("🥙") }
+                HStack(spacing: 4) { memoryMini("🥙"); memoryMini("?") }
+            }
+        }
+        GameTile { open(.lockpick) } content: {
+            Text("🔐").font(.system(size: 50))
+        }
+        GameTile { open(.hoops) } content: {
+            ZStack {
+                Ellipse().stroke(Color(red: 1, green: 0.45, blue: 0.1), lineWidth: 3).frame(width: 44, height: 10).offset(y: -14)
+                Text("🏀").font(.system(size: 36)).offset(x: 8, y: 12)
+            }
         }
     }
 }
