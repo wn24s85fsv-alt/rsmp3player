@@ -213,6 +213,14 @@ final class PetStore: ObservableObject {
         save()
     }
 
+    func sicken(_ amount: Double) {
+        guard !p.ranAway else { return }
+        p.health -= amount
+        p.hygiene -= amount / 2
+        clamp()
+        save()
+    }
+
     func rename(_ name: String) {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }

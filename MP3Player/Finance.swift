@@ -193,6 +193,7 @@ final class FinanceStore: ObservableObject {
             f.tickets[i].checked = true
             f.tickets[i].won = prize
             if prize > 0 {
+                eco.setMax("lottoBest", Double(prize))
                 eco.earn(prize, .lottery, hits == 5 ? "LOTTO JACKPOT!!!" : "Lotto: \(hits) numbers right")
                 messages.append(hits == 5 ? "🎉 JACKPOT! +\(prize)" : "🎟️ Lotto: \(hits) right, +\(prize)")
             }
@@ -346,6 +347,11 @@ final class FinanceStore: ObservableObject {
         f.jackpot += Double(Self.lottoPrice) * 0.4
         eco.addXP(2, "Lottery")
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        save()
+    }
+
+    func freeTicket(_ numbers: [Int]) {
+        f.tickets.append(LottoTicket(numbers: numbers.sorted(), drawDay: Self.nextDrawDay()))
         save()
     }
 

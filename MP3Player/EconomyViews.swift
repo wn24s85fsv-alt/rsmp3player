@@ -44,11 +44,9 @@ struct WalletView: View {
                 .monospacedDigit()
                 .contentTransition(.numericText())
             Text("♿ coins").font(.subheadline).foregroundStyle(.secondary)
-            let fin = FinanceStore.shared
-            let worth = eco.balance + Int(fin.portfolioValue) + Int(fin.f.savings)
-                + fin.f.deposits.reduce(0) { $0 + $1.amount } - Int(fin.f.loan.rounded(.up))
+            let worth = EmpireStore.shared.netWorth
             if worth != eco.balance {
-                Text("net worth \(worth.formatted()) (stocks, savings, deposits, loans)")
+                Text("net worth \(worth.formatted()) (stocks, savings, property, crypto, loans)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

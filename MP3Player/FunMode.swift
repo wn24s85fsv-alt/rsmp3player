@@ -4,7 +4,7 @@ import SwiftUI
 struct FunView: View {
     let onBack: () -> Void
 
-    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe, doner, snake, fortune, wallet, shop, profile, pet, boss, diary, mines, crash, stack, stocks, bank, lottery, secret }
+    enum Game { case number, blackjack, coin, eightBall, roulette, russian, slots, mirror, guess, flappy, double, ticTacToe, doner, snake, fortune, wallet, shop, profile, pet, boss, diary, mines, crash, stack, stocks, bank, lottery, secret, estate, crypto, rival, trophies, heist }
     @State private var game: Game?
     @State private var shopStart = ShopCategory.pet
     @State private var shopReturn: Game?
@@ -73,12 +73,34 @@ struct FunView: View {
                 LotteryView { open(nil) }.transition(.opacity)
             case .secret?:
                 SecretShopView { open(nil) }.transition(.opacity)
+            case .estate?:
+                RealEstateView { open(nil) }.transition(.opacity)
+            case .crypto?:
+                CryptoView { open(nil) }.transition(.opacity)
+            case .rival?:
+                RivalView { open(nil) }.transition(.opacity)
+            case .trophies?:
+                TrophyRoomView { open(nil) }.transition(.opacity)
+            case .heist?:
+                HeistView { open(nil) }.transition(.opacity)
             }
         }
+        .overlay { EventOverlay() }
         .overlay { EconomyOverlay() }
         .overlay(alignment: .top) { FinanceNotice() }
         .onReceive(NotificationCenter.default.publisher(for: .openSecretShop)) { _ in open(.secret) }
-        .onAppear { FinanceStore.shared.update() }
+        .onAppear {
+            FinanceStore.shared.update()
+            EmpireStore.shared.update()
+        }
+        .onChange(of: game == nil) { _, home in
+            // random events only pop up on the games screen itself
+            if home { EmpireStore.shared.maybeEvent() }
+        }
+        .task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if game == nil { EmpireStore.shared.maybeEvent() }
+        }
     }
 
     private func openShop(_ category: ShopCategory, from: Game?) {
@@ -154,6 +176,11 @@ struct FunView: View {
                     appTile("📈", "Stocks") { open(.stocks) }
                     appTile("🏦", "Bank") { open(.bank) }
                     appTile("🎟️", "Lotto") { open(.lottery) }
+                    appTile("🏘️", "Estate") { open(.estate) }
+                    appTile("🪙", "Crypto") { open(.crypto) }
+                    appTile("😈", "Rivals") { open(.rival) }
+                    appTile("🏆", "Trophies") { open(.trophies) }
+                    appTile("🦹", "Heist") { open(.heist) }
                 }
                 .frame(maxWidth: .infinity)
                 Text("games").font(.system(size: 15, weight: .light, design: .serif)).italic().foregroundStyle(.secondary)

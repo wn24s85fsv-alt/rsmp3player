@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Money
 
 enum CoinCategory: String, Codable, CaseIterable, Identifiable {
-    case gambling, games, listening, shop, pet, bonus, boss, levels, exchange, achievements, stocks, bank, lottery
+    case gambling, games, listening, shop, pet, bonus, boss, levels, exchange, achievements, stocks, bank, lottery, realEstate, crypto, heist
     var id: String { rawValue }
 
     var label: String {
@@ -21,6 +21,9 @@ enum CoinCategory: String, Codable, CaseIterable, Identifiable {
         case .stocks: return "Stocks"
         case .bank: return "Bank"
         case .lottery: return "Lottery"
+        case .realEstate: return "Real estate"
+        case .crypto: return "Crypto"
+        case .heist: return "Heists"
         }
     }
 
@@ -39,6 +42,9 @@ enum CoinCategory: String, Codable, CaseIterable, Identifiable {
         case .stocks: return "📈"
         case .bank: return "🏦"
         case .lottery: return "🎟️"
+        case .realEstate: return "🏘️"
+        case .crypto: return "🪙"
+        case .heist: return "🦹"
         }
     }
 
@@ -57,6 +63,9 @@ enum CoinCategory: String, Codable, CaseIterable, Identifiable {
         case .stocks: return .teal
         case .bank: return .indigo
         case .lottery: return .cyan
+        case .realEstate: return Color(red: 0.6, green: 0.45, blue: 0.3)
+        case .crypto: return Color(red: 0.95, green: 0.6, blue: 0.1)
+        case .heist: return .gray
         }
     }
 }
@@ -342,7 +351,14 @@ enum AppAchievements {
             ("snakeCoins", 100, "Snake charmer", "Earn 100 coins in Snake.", "🐍", 200),
             ("flappyCoins", 100, "Frequent flyer", "Earn 100 coins in Flappy.", "✈️", 200),
             ("russianSurvived", 20, "Nine lives", "Survive Russian roulette 20 times.", "😮‍💨", 400),
-            ("doubleStreak", 8, "Greedy", "Double 8 times in a row and cash out.", "🤑", 800)
+            ("doubleStreak", 8, "Greedy", "Double 8 times in a row and cash out.", "🤑", 800),
+            ("propertiesBought", 1, "Landlord", "Buy your first property.", "🏘️", 300),
+            ("propertiesBought", 8, "Monopoly", "Own every kind of property.", "🎩", 25000),
+            ("cryptoBest", 1000, "To the moon", "Make 1,000 coins on one crypto sale.", "🌕", 500),
+            ("heists", 1, "Smooth criminal", "Pull off your first heist.", "🦹", 400),
+            ("heists", 10, "Ocean's ten", "Pull off 10 heists.", "💼", 3000),
+            ("duelsWon", 1, "Onion crusher", "Beat Zwiebel Zoran in a weekly duel.", "🥊", 800),
+            ("keysFound", 5, "Treasure hunter", "Find the black market key 5 times.", "🗝️", 1000)
         ]
         for c in counters {
             list.append(.init(id: "cnt.\(c.0).\(Int(c.1))", name: c.2, desc: c.3, emoji: c.4, reward: c.5,
@@ -690,6 +706,17 @@ final class Economy: ObservableObject {
         } else {
             s.equipped[slot.rawValue] = nil
         }
+        save()
+    }
+
+    /// Free items (events, rewards).
+    func grant(_ id: String, _ n: Int = 1) {
+        s.items[id, default: 0] += n
+        save()
+    }
+
+    func addLuckyWins(_ n: Int) {
+        s.luckyWins += n
         save()
     }
 
