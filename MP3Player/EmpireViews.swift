@@ -44,7 +44,7 @@ struct RealEstateView: View {
                 .padding(.bottom, 40)
             }
         }
-        .onReceive(timer) { tick = $0 }
+        .onReceive(timer) { tick = $0; emp.payHourlyRent() }
         .confirmationDialog("Sell this property?", isPresented: Binding(get: { confirmSell != nil }, set: { if !$0 { confirmSell = nil } }),
                             titleVisibility: .visible) {
             if let id = confirmSell {
@@ -87,8 +87,8 @@ struct RealEstateView: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("per day").font(.caption).foregroundStyle(.secondary)
-                    Text(Int(emp.totalRentPerDay).formatted()).font(.headline)
+                    Text("per hour").font(.caption).foregroundStyle(.secondary)
+                    Text(Int(emp.totalRentPerHour).formatted()).font(.headline)
                 }
             }
             Button { emp.collectAll() } label: {
@@ -97,7 +97,7 @@ struct RealEstateView: View {
             }
             .buttonStyle(PlopButtonStyle())
             .disabled(emp.totalPendingRent < 1)
-            Text("Rent piles up for at most 3 days, so come back and collect.").font(.caption2).foregroundStyle(.secondary)
+            Text("Rent pays into your wallet every full hour. It piles up for at most 3 days.").font(.caption2).foregroundStyle(.secondary)
         }
         .padding(16)
         .themedSurface(cornerRadius: 22)
@@ -113,7 +113,7 @@ struct RealEstateView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(t.name).font(.headline)
                     Text(String(repeating: "⭐", count: p.level) + String(repeating: "☆", count: 5 - p.level)).font(.caption)
-                    Text("\(Int(emp.rentPerDay(t.id)).formatted()) per day · waiting \(Int(emp.pendingRent(t.id)).formatted())")
+                    Text("\(Int(emp.rentPerHour(t.id)).formatted()) per hour · waiting \(Int(emp.pendingRent(t.id)).formatted())")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -155,7 +155,7 @@ struct RealEstateView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.name).font(.subheadline.weight(.semibold))
                 Text(t.blurb).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
-                Text("\(Int(t.rent).formatted()) rent per day").font(.caption2.weight(.semibold)).foregroundStyle(.green)
+                Text("\(Int(t.rent).formatted()) rent per hour").font(.caption2.weight(.semibold)).foregroundStyle(.green)
             }
             Spacer()
             Button { emp.buyProperty(t) } label: {

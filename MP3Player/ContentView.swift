@@ -104,6 +104,7 @@ struct ContentView: View {
             if phase == .active {
                 player.reload()
                 player.refreshLiveActivity()
+                EmpireStore.shared.payHourlyRent()
                 Task { await updater.check() }
             }
         }

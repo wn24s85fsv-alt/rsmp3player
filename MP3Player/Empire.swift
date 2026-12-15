@@ -7,7 +7,7 @@ struct PropertyType: Identifiable {
     let name: String
     let emoji: String
     let basePrice: Int
-    let rent: Double          // per day at level 1
+    let rent: Double          // per hour at level 1
     let minLevel: Int
     let blurb: String
 
@@ -156,6 +156,7 @@ final class EmpireStore: ObservableObject {
     }
 
     func update() {
+        payHourlyRent()
         stepCrypto()
         updateRivals()
         save()
@@ -186,20 +187,47 @@ final class EmpireStore: ObservableObject {
 
     // MARK: Real estate
 
-    func rentPerDay(_ id: String) -> Double {
+    func rentPerHour(_ id: String) -> Double {
         guard let t = PropertyType.find(id), let p = e.properties[id] else { return 0 }
         return t.rent * (1 + 0.6 * Double(p.level - 1))
     }
 
-    var totalRentPerDay: Double { e.properties.keys.reduce(0) { $0 + rentPerDay($1) } }
+    var totalRentPerHour: Double { e.properties.keys.reduce(0) { $0 + rentPerHour($1) } }
+
+    /// Rent piles up for at most 72 hours.
+    static let maxRentHours = 72.0
 
     func pendingRent(_ id: String, now: Date = Date()) -> Double {
         guard let p = e.properties[id] else { return 0 }
-        let days = min(3, max(0, now.timeIntervalSince(p.lastCollect) / 86400))
-        return rentPerDay(id) * days
+        let hours = min(Self.maxRentHours, max(0, now.timeIntervalSince(p.lastCollect) / 3600))
+        return rentPerHour(id) * hours
     }
 
     var totalPendingRent: Double { e.properties.keys.reduce(0) { $0 + pendingRent($1) } }
+
+    /// Pays every full hour of rent straight into the wallet (the part of an hour that's not done yet keeps waiting).
+    func payHourlyRent() {
+        let now = Date()
+        var total = 0
+        for id in e.properties.keys {
+            guard var p = e.properties[id], let t = PropertyType.find(id) else { continue }
+            let elapsed = now.timeIntervalSince(p.lastCollect) / 3600
+            guard elapsed >= 1 else { continue }
+            let hours = Double(Int(min(Self.maxRentHours, elapsed)))
+            let amount = Int(rentPerHour(id) * hours)
+            p.lastCollect = elapsed > Self.maxRentHours ? now : p.lastCollect.addingTimeInterval(hours * 3600)
+            e.properties[id] = p
+            if amount > 0 {
+                eco.earn(amount, .realEstate, "Rent: \(t.name) (\(Int(hours)) h)")
+                total += amount
+            }
+        }
+        if total > 0 {
+            eco.addXP(max(2, total / 3000), "Empire")
+            eco.show("🏠 Rent paid: +\(total.formatted()) ♿")
+            save()
+        }
+    }
 
     /// The property market moves every day; booms add 15 %.
     func marketFactor(_ id: String, date: Date = Date()) -> Double {
