@@ -13,6 +13,10 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "8.0", date: "Dec 15, 2026",
+            new: ["Plinko auto drop: hold Drop for 3 seconds and it turns green Liquid Glass and keeps dropping balls at your bet until you tap Drop again. The bet and risk are locked while it runs",
+                  "Plinko big wins: a ball in the far left or far right slot shakes the board and sprays graffiti on it",
+                  "Plinko themes (🎨 top right): change the background, balls and pins. Each has presets (Neon night, Space, Döner shop, 8-ball, ♿ coin, onion pins …), coloured Liquid Glass like the home screen, or your own picture from Photos or Files"]),
         ChangelogEntry(version: "7.9", date: "Dec 15, 2026",
             new: ["Duel (games screen): your new rival Knoblauch Kevin 🧄 picks 3 skill games every day and posts a score in each. His scores grow through the day and are final at 8 pm. Beat 2 of 3 to win 2,000+ coins (more with a win streak), beat all 3 for 1,000 extra. Every win makes him stronger, and you can trash-talk him",
                   "Bet on yourself (games screen): bet coins on your own goal for today, like listening for 1 hour, earning 4,000 in skill games or beating Kevin. Make it before midnight and win your stake ×1.5, ×2 or ×3. Up to 3 bets a day",
