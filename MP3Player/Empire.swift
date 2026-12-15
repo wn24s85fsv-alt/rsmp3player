@@ -20,14 +20,14 @@ struct PropertyType: Identifiable {
     }
 
     static let all: [PropertyType] = [
-        .init(id: "stand", name: "Döner stand", emoji: "🛖", price: 2_000, rent: 70, minLevel: 1, blurb: "A tiny stand on the corner. Everyone starts somewhere."),
-        .init(id: "truck", name: "Kebab truck", emoji: "🚚", price: 5_000, rent: 180, minLevel: 3, blurb: "Parks outside clubs at 3 am. Prints money."),
-        .init(id: "imbiss", name: "Imbiss", emoji: "🏪", price: 12_000, rent: 450, minLevel: 5, blurb: "A real shop with a real neon sign."),
-        .init(id: "flats", name: "Apartment block", emoji: "🏢", price: 35_000, rent: 1_350, minLevel: 8, blurb: "40 tenants. 40 complaints about the smell."),
-        .init(id: "hotel", name: "Hotel Habibi Inn", emoji: "🏨", price: 90_000, rent: 3_600, minLevel: 12, blurb: "Free döner for breakfast."),
-        .init(id: "villa", name: "Villa", emoji: "🏰", price: 250_000, rent: 10_000, minLevel: 16, blurb: "Rented out for music videos."),
-        .init(id: "factory", name: "Döner factory", emoji: "🏭", price: 600_000, rent: 25_000, minLevel: 22, blurb: "Feeds the whole country."),
-        .init(id: "island", name: "Private island", emoji: "🏝️", price: 2_000_000, rent: 85_000, minLevel: 30, blurb: "Shaped like a döner. Obviously.")
+        .init(id: "stand", name: "Döner stand", emoji: "🛖", price: 2_000, rent: 700, minLevel: 1, blurb: "A tiny stand on the corner. Everyone starts somewhere."),
+        .init(id: "truck", name: "Kebab truck", emoji: "🚚", price: 5_000, rent: 1_800, minLevel: 3, blurb: "Parks outside clubs at 3 am. Prints money."),
+        .init(id: "imbiss", name: "Imbiss", emoji: "🏪", price: 12_000, rent: 4_500, minLevel: 5, blurb: "A real shop with a real neon sign."),
+        .init(id: "flats", name: "Apartment block", emoji: "🏢", price: 35_000, rent: 13_500, minLevel: 8, blurb: "40 tenants. 40 complaints about the smell."),
+        .init(id: "hotel", name: "Hotel Habibi Inn", emoji: "🏨", price: 90_000, rent: 36_000, minLevel: 12, blurb: "Free döner for breakfast."),
+        .init(id: "villa", name: "Villa", emoji: "🏰", price: 250_000, rent: 100_000, minLevel: 16, blurb: "Rented out for music videos."),
+        .init(id: "factory", name: "Döner factory", emoji: "🏭", price: 600_000, rent: 250_000, minLevel: 22, blurb: "Feeds the whole country."),
+        .init(id: "island", name: "Private island", emoji: "🏝️", price: 2_000_000, rent: 850_000, minLevel: 30, blurb: "Shaped like a döner. Obviously.")
     ]
 
     static func find(_ id: String) -> PropertyType? { all.first { $0.id == id } }

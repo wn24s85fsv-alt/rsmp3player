@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.7.1", date: "Dec 15, 2026",
+            new: [],
+            changed: ["Rent is 10 times higher on every property: the Döner stand now pays 700 a day, the Private island 850,000. A property pays itself back in about 3 days"]),
         ChangelogEntry(version: "7.7", date: "Dec 15, 2026",
             new: [],
             changed: ["House luck: every gambling win pays 5 % more and every gambling game is about 10 % more likely to win (casino games, scratch cards; lotto wins pay 5 % more)",
