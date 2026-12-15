@@ -27,7 +27,13 @@ struct PropertyType: Identifiable {
         .init(id: "hotel", name: "Hotel Habibi Inn", emoji: "🏨", price: 90_000, rent: 36_000, minLevel: 12, blurb: "Free döner for breakfast."),
         .init(id: "villa", name: "Villa", emoji: "🏰", price: 250_000, rent: 100_000, minLevel: 16, blurb: "Rented out for music videos."),
         .init(id: "factory", name: "Döner factory", emoji: "🏭", price: 600_000, rent: 250_000, minLevel: 22, blurb: "Feeds the whole country."),
-        .init(id: "island", name: "Private island", emoji: "🏝️", price: 2_000_000, rent: 850_000, minLevel: 30, blurb: "Shaped like a döner. Obviously.")
+        .init(id: "island", name: "Private island", emoji: "🏝️", price: 2_000_000, rent: 850_000, minLevel: 30, blurb: "Shaped like a döner. Obviously."),
+        .init(id: "arena", name: "Döner Arena", emoji: "🏟️", price: 6_000_000, rent: 2_400_000, minLevel: 30, blurb: "60,000 seats. Halftime show is a man carving meat."),
+        .init(id: "tower", name: "Kebab Tower", emoji: "🏙️", price: 18_000_000, rent: 7_000_000, minLevel: 32, blurb: "The tallest skewer in the world. Rotates once a day."),
+        .init(id: "airline", name: "Döner Air", emoji: "🛫", price: 50_000_000, rent: 19_000_000, minLevel: 34, blurb: "Every seat is priority. Every meal is döner."),
+        .init(id: "cruise", name: "Cruise ship", emoji: "🛳️", price: 150_000_000, rent: 55_000_000, minLevel: 36, blurb: "All you can eat. The buffet is one giant spit."),
+        .init(id: "moon", name: "Moon base", emoji: "🌕", price: 500_000_000, rent: 175_000_000, minLevel: 38, blurb: "Low gravity. The onions float."),
+        .init(id: "planet", name: "Planet Döner", emoji: "🪐", price: 2_000_000_000, rent: 650_000_000, minLevel: 40, blurb: "A whole planet. The rings are made of onion.")
     ]
 
     static func find(_ id: String) -> PropertyType? { all.first { $0.id == id } }

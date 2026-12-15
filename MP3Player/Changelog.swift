@@ -13,6 +13,8 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "8.0.1", date: "Dec 15, 2026",
+            new: ["6 new properties after the Private island: Döner Arena (level 30), Kebab Tower (32), Döner Air (34), Cruise ship (36), Moon base (38) and Planet Döner (40, 2 billion coins, 650 million rent an hour)"]),
         ChangelogEntry(version: "8.0", date: "Dec 15, 2026",
             new: ["Plinko auto drop: hold Drop for 3 seconds and it turns green Liquid Glass and keeps dropping balls at your bet until you tap Drop again. The bet and risk are locked while it runs",
                   "Plinko big wins: a ball in the far left or far right slot shakes the board and sprays graffiti on it",
