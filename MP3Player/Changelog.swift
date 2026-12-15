@@ -13,6 +13,10 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "7.9", date: "Dec 15, 2026",
+            new: ["Duel (games screen): your new rival Knoblauch Kevin 🧄 picks 3 skill games every day and posts a score in each. His scores grow through the day and are final at 8 pm. Beat 2 of 3 to win 2,000+ coins (more with a win streak), beat all 3 for 1,000 extra. Every win makes him stronger, and you can trash-talk him",
+                  "Bet on yourself (games screen): bet coins on your own goal for today, like listening for 1 hour, earning 4,000 in skill games or beating Kevin. Make it before midnight and win your stake ×1.5, ×2 or ×3. Up to 3 bets a day",
+                  "Tap a game in the Duel screen to play it straight away"]),
         ChangelogEntry(version: "7.8", date: "Dec 15, 2026",
             new: ["Rent pays out every real hour, straight into your wallet. You don't have to press Collect any more (it's still there for the part of an hour that's not done yet)"],
             changed: ["Rent is now per hour instead of per day: the Döner stand pays 700 an hour, the Private island 850,000 an hour. It still piles up for at most 3 days"]),

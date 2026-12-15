@@ -545,7 +545,10 @@ final class Economy: ObservableObject {
         guard amount > 0 else { return }
         s.balance += amount
         record(amount, category, note)
-        if category == .games { Quests.shared.skillCoins(amount) }
+        if category == .games {
+            Quests.shared.skillCoins(amount)
+            DuelStore.shared.earned(amount, note: note)
+        }
         checkAchievements()
         save()
     }

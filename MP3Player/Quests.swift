@@ -239,6 +239,13 @@ final class Quests: ObservableObject {
         return per.progress[q.metric.rawValue] ?? 0
     }
 
+    /// Today's total for a metric (used by Bet on yourself).
+    func today(_ metric: QuestMetric) -> Double {
+        guard s.day.key == Self.dayKey() else { return 0 }
+        if metric == .distinctGames { return Double(s.day.games.count) }
+        return s.day.progress[metric.rawValue] ?? 0
+    }
+
     func done(_ q: QuestDef, _ p: QuestPeriod) -> Bool { progress(q, p) >= q.goal }
     func claimed(_ q: QuestDef, _ p: QuestPeriod) -> Bool { period(p).claimed.contains(q.id) }
 
@@ -274,6 +281,7 @@ final class Quests: ObservableObject {
         s.week.progress[metric.rawValue, default: 0] += amount
         s.month.progress[metric.rawValue, default: 0] += amount
         save()
+        SelfBetStore.shared.check()
     }
 
     private func playedGame(_ name: String) {

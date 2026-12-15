@@ -10,12 +10,14 @@ struct FunView: View {
                 sauce, juggle, maze, spinner, drop,
                 quests, vip,
                 derby, pachinko, craps, street, giantSlots, multiSlots,
-                invaders, donerCatch, pour, twenty48, jumper }
+                invaders, donerCatch, pour, twenty48, jumper,
+                duel, selfBet }
     @State private var game: Game?
     @State private var shopStart = ShopCategory.pet
     @State private var shopReturn: Game?
     @ObservedObject private var eco = Economy.shared
     @ObservedObject private var quests = Quests.shared
+    @ObservedObject private var duel = DuelStore.shared
 
     private let columns = Array(repeating: GridItem(.fixed(100), spacing: 18), count: 3)
 
@@ -158,6 +160,10 @@ struct FunView: View {
                 Doner2048Game { open(nil) }.transition(.opacity)
             case .jumper?:
                 DonerJumperGame { open(nil) }.transition(.opacity)
+            case .duel?:
+                DuelView(onBack: { open(nil) }, onPlay: { name in open(Self.duelGame(name)) }).transition(.opacity)
+            case .selfBet?:
+                SelfBetView { open(nil) }.transition(.opacity)
             }
         }
         .overlay { EventOverlay() }
@@ -201,6 +207,31 @@ struct FunView: View {
                     Circle().fill(Color.red).frame(width: 12, height: 12).offset(x: 16, y: -6)
                 }
             }
+        }
+    }
+
+    /// Rival duel rows open the game they're about.
+    static func duelGame(_ name: String) -> Game? {
+        switch name {
+        case "Snake": return .snake
+        case "Flappy": return .flappy
+        case "Döner stack": return .stack
+        case "Döner rush": return .rush
+        case "Meat slicer": return .slicer
+        case "Endless roller": return .roller
+        case "Lock picker": return .lockpick
+        case "Basketball": return .hoops
+        case "Sauce aim": return .sauce
+        case "Onion juggling": return .juggle
+        case "Tilt maze": return .maze
+        case "Spit spinner": return .spinner
+        case "Döner drop": return .drop
+        case "Onion invaders": return .invaders
+        case "Döner catch": return .donerCatch
+        case "Perfect pour": return .pour
+        case "Döner 2048": return .twenty48
+        case "Döner jumper": return .jumper
+        default: return nil
         }
     }
 
@@ -259,6 +290,8 @@ struct FunView: View {
                     appTile("🛍️", "Shop") { openShop(.pet, from: nil) }
                     appTile("🎯", "Missions", badge: quests.anyClaimable) { open(.quests) }
                     appTile(quests.tier.emoji, "VIP") { open(.vip) }
+                    appTile("🧄", "Duel", badge: !duel.s.wonToday && duel.s.beaten.count == 1) { open(.duel) }
+                    appTile("🤞", "Bet on me") { open(.selfBet) }
                     appTile("⭐", "Level \(eco.level)") { open(.profile) }
                     appTile("🦊", PetStore.shared.p.name, badge: PetStore.shared.mood < 30 || PetStore.shared.p.ranAway) { open(.pet) }
                     appTile("🧅", "Boss") { open(.boss) }
