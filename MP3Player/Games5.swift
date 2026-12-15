@@ -111,7 +111,7 @@ struct SnakeGame: View {
                                 .font(.system(size: 30, weight: .bold, design: .rounded))
                                 .foregroundStyle(.red)
                             Text("\(score) eaten").foregroundStyle(.secondary)
-                            if score > 0 { CoinAmount(amount: score, size: 16, signed: true) }
+                            if score > 0 { CoinAmount(amount: score * GamePay.boost, size: 16, signed: true) }
                             GameButton(title: "Again", icon: "arrow.counterclockwise") { reset() }
                                 .frame(width: 200)
                         } else {
@@ -246,8 +246,8 @@ struct SnakeGame: View {
         UINotificationFeedbackGenerator().notificationOccurred(.error)
         if score > best { best = score }
         if score > 0 {
-            Economy.shared.earn(score, .games, "Snake (\(score) eaten)")
-            Economy.shared.count("snakeCoins", by: Double(score))
+            Economy.shared.earn(score * GamePay.boost, .games, "Snake (\(score) eaten)")
+            Economy.shared.count("snakeCoins", by: Double(score * GamePay.boost))
         }
         Economy.shared.played("Snake", won: score >= 15)
         withAnimation(.easeInOut(duration: 0.3)) { phase = .dead }

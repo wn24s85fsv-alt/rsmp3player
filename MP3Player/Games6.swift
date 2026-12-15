@@ -381,7 +381,7 @@ struct DonerStackGame: View {
                 if over {
                     VStack(spacing: 10) {
                         Text("it fell.").font(.system(size: 36, weight: .bold, design: .serif))
-                        if score > 0 { CoinAmount(amount: score * 100, size: 20, signed: true) }
+                        if score > 0 { CoinAmount(amount: score * GamePay.big, size: 20, signed: true) }
                         GameButton(title: "Again", icon: "arrow.clockwise") { reset() }
                             .frame(width: 200)
                     }
@@ -498,7 +498,7 @@ struct DonerStackGame: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { falling = nil }
         if score > best { best = score }
         if score > 0 {
-            Economy.shared.earn(score * 100, .games, "Döner stack (\(score) layers)")
+            Economy.shared.earn(score * GamePay.big, .games, "Döner stack (\(score) layers)")
         }
         Economy.shared.played("Döner stack", won: score >= 20)
     }

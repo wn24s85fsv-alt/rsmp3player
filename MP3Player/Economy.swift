@@ -1078,3 +1078,12 @@ private struct LevelUpCard: View {
         }
     }
 }
+
+// MARK: - Skill game pay (v8.1)
+
+/// How much skill games pay. Games that used to pay 100 per thing now pay `big`;
+/// every other skill game pays `boost` times its old amount.
+enum GamePay {
+    nonisolated static let big = 25_000
+    nonisolated static let boost = 70
+}

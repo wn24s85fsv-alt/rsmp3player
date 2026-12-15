@@ -39,7 +39,7 @@ enum SelfGoal: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .minutes: return [30, 60, 120]
         case .rounds: return [10, 25, 50]
-        case .skillCoins: return [1_500, 4_000, 10_000]
+        case .skillCoins: return [100_000, 300_000, 700_000]
         case .gambleWins: return [3, 8, 20]
         case .distinctGames: return [4, 8, 15]
         case .dropLines: return [10, 25, 60]

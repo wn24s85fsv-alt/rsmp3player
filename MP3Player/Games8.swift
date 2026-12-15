@@ -194,7 +194,7 @@ struct DonerRushGame: View {
     private func serve() {
         let seconds = Date().timeIntervalSince(orderStart)
         let tip = seconds < 1.1 * Double(order.count) ? 5 : 0
-        let total = (3 + order.count * 2 + tip) * (isZoran ? 2 : 1)
+        let total = (3 + order.count * 2 + tip) * (isZoran ? 2 : 1) * GamePay.boost
         earned += total
         served += 1
         Economy.shared.count("rushOrders")
@@ -241,7 +241,7 @@ struct MeatSlicerGame: View {
     }
 
     private static func coins(for d: Double) -> Int {
-        d < 0.06 ? 12 : max(1, Int(((1 - d) * 9).rounded()))
+        (d < 0.06 ? 12 : max(1, Int(((1 - d) * 9).rounded()))) * GamePay.boost
     }
 
     var body: some View {
@@ -367,7 +367,7 @@ struct MeatSlicerGame: View {
         guard running else { return }
         withAnimation { running = false }
         if earned > 0 { Economy.shared.earn(earned, .games, "Meat slicer (\(slices.count) slices)") }
-        Economy.shared.played("Meat slicer", won: earned >= 80)
+        Economy.shared.played("Meat slicer", won: earned >= 80 * GamePay.boost)
         if earned > best { best = earned }
     }
 }
@@ -403,8 +403,8 @@ final class RollerModel: NSObject, ObservableObject {
     var playerY: CGFloat { size.height * 0.8 }
     func laneX(_ l: Int) -> CGFloat { size.width * CGFloat(l * 2 + 1) / 6 }
 
-    /// 100 per coin picked up (a döner counts as 5 coins), plus a little for distance.
-    var coinsEarned: Int { collected * 100 + Int(distance / 300) }
+    /// 25,000 per coin picked up (a döner counts as 5 coins), plus a little for distance.
+    var coinsEarned: Int { collected * GamePay.big + Int(distance / 300) * GamePay.boost }
 
     func reset() {
         things = []
@@ -744,7 +744,7 @@ struct CoverMemoryGame: View {
     }
 
     private func finish() {
-        reward = max(10, 120 - (moves - 8) * 6)
+        reward = max(10, 120 - (moves - 8) * 6) * GamePay.boost
         Economy.shared.earn(reward, .games, "Cover memory (\(moves) moves)")
         Economy.shared.played("Cover memory", won: moves <= 14)
         if moves <= 8 { Economy.shared.count("memoryPerfect") }
@@ -776,7 +776,7 @@ final class LockModel: NSObject, ObservableObject {
 
     var motionAvailable: Bool { motion.isDeviceMotionAvailable }
     var closeness: Double { max(0, 1 - abs(angle - sweet) / 30) }
-    var reward: Int { pins * 40 + (state == .won ? 50 + Int(timeLeft) * 3 : 0) }
+    var reward: Int { (pins * 40 + (state == .won ? 50 + Int(timeLeft) * 3 : 0)) * GamePay.boost }
 
     func start() {
         pins = 0
@@ -1081,7 +1081,7 @@ final class HoopsModel: NSObject, ObservableObject {
 
     private func scored() {
         scoredThisShot = true
-        let points = 5 + 2 * streak
+        let points = (5 + 2 * streak) * GamePay.boost
         score += 1
         streak += 1
         bestStreak = max(bestStreak, streak)

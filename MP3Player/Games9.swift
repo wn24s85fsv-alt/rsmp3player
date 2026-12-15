@@ -48,7 +48,7 @@ final class SauceModel: NSObject, ObservableObject {
     private var last: CFTimeInterval = 0
 
     var accuracy: Double { samples == 0 ? 0 : Double(hits) / Double(samples) }
-    var coins: Int { Int(accuracy * 40) + (accuracy >= 0.9 ? 10 : 0) }
+    var coins: Int { (Int(accuracy * 40) + (accuracy >= 0.9 ? 10 : 0)) * GamePay.boost }
 
     /// Where the sauce should go (0 top … 1 bottom of the wrap) at a moment of the round.
     func target(_ time: Double) -> CGFloat {
@@ -234,7 +234,7 @@ final class JuggleModel: NSObject, ObservableObject {
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
 
-    var coins: Int { juggles * 2 }
+    var coins: Int { juggles * 2 * GamePay.boost }
 
     func reset() {
         stop()
@@ -394,7 +394,7 @@ final class MazeModel: NSObject, ObservableObject {
     private var lastBump: CFTimeInterval = 0
 
     var motionAvailable: Bool { motion.isDeviceMotionAvailable }
-    var coins: Int { max(10, 90 - Int(elapsed) * 2) }
+    var coins: Int { max(10, 90 - Int(elapsed) * 2) * GamePay.boost }
 
     func newMaze() {
         stop()
@@ -628,7 +628,7 @@ final class SpinnerModel: NSObject, ObservableObject {
     private var nextTick: CFTimeInterval = 0
 
     var inside: Bool { abs(speed - zone) < zoneWidth / 2 }
-    var coins: Int { Int(inZone * 2) }
+    var coins: Int { Int(inZone * 2) * GamePay.boost }
 
     func reset() {
         stop()
@@ -1150,8 +1150,8 @@ final class DropModel: NSObject, ObservableObject {
         }
         score += points * level
         if n > 0 {
-            // 100 per line, +10 per line for every clear in a row (combo 1 = 110, combo 2 = 120 …)
-            let perLine = 100 + 10 * max(0, combo)
+            // 25,000 per line, +2,500 per line for every clear in a row (combo 1 = 27,500, combo 2 = 30,000 …)
+            let perLine = GamePay.big + GamePay.big / 10 * max(0, combo)
             let pay = n * perLine
             earned += pay
             // paid right away, so leaving mid-game never loses coins

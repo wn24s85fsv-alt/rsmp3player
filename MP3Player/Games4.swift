@@ -216,7 +216,7 @@ struct GuessSongGame: View {
             score += 1
             typing = false
             revealedTitle = displayTitle
-            let coins = 5 + min(score, 20) * 2
+            let coins = (5 + min(score, 20) * 2) * GamePay.boost
             Economy.shared.earn(coins, .games, "Guess the song (streak \(score))")
             Economy.shared.played("Guess the song", won: true)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -549,7 +549,7 @@ struct FlappyGame: View {
                 if model.state == .over {
                     VStack(spacing: 6) {
                         Text("ouch.").font(.system(size: 40, weight: .bold, design: .serif))
-                        if model.score > 0 { CoinAmount(amount: model.score * 100, size: 20, signed: true) }
+                        if model.score > 0 { CoinAmount(amount: model.score * GamePay.big, size: 20, signed: true) }
                         Text("best \(model.best)").font(.headline).foregroundStyle(.secondary)
                         Text("tap to try again").font(.system(size: 18, weight: .light, design: .serif)).italic()
                     }
@@ -573,8 +573,8 @@ struct FlappyGame: View {
         .onChange(of: model.state) { _, state in
             guard state == .over else { return }
             if model.score > 0 {
-                Economy.shared.earn(model.score * 100, .games, "Flappy (\(model.score) pipes)")
-                Economy.shared.count("flappyCoins", by: Double(model.score * 100))
+                Economy.shared.earn(model.score * GamePay.big, .games, "Flappy (\(model.score) pipes)")
+                Economy.shared.count("flappyCoins", by: Double(model.score * GamePay.big))
             }
             Economy.shared.played("Flappy", won: model.score >= 10)
         }

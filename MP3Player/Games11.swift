@@ -53,7 +53,7 @@ final class InvadersModel: NSObject, ObservableObject {
     private var last: CFTimeInterval = 0
 
     var playerY: CGFloat { size.height - 46 }
-    var coins: Int { killed * 10 }
+    var coins: Int { killed * 10 * GamePay.boost }
 
     func reset() {
         stop()
@@ -277,7 +277,7 @@ final class CatchModel: NSObject, ObservableObject {
 
     var pitaY: CGFloat { size.height - 60 }
     /// 100 coins for every ingredient caught (a comeback game).
-    var coins: Int { caught * 100 }
+    var coins: Int { caught * GamePay.big }
 
     func reset() {
         stop()
@@ -596,13 +596,13 @@ struct PerfectPourGame: View {
         var text = ""
         var coins = 0
         if level > 1 { text = "spilled. 💦" }
-        else if miss < 0.01 { text = "PERFECT!!!"; coins = 150 }
-        else if miss < 0.03 { text = "so close!"; coins = 60 }
-        else if miss < 0.06 { text = "not bad."; coins = 25 }
-        else if miss < 0.1 { text = "meh."; coins = 5 }
+        else if miss < 0.01 { text = "PERFECT!!!"; coins = 150 * GamePay.boost }
+        else if miss < 0.03 { text = "so close!"; coins = 60 * GamePay.boost }
+        else if miss < 0.06 { text = "not bad."; coins = 25 * GamePay.boost }
+        else if miss < 0.1 { text = "meh."; coins = 5 * GamePay.boost }
         else { text = level < target ? "too little." : "too much." }
         if miss < 0.01 && level <= 1 { perfects += 1 }
-        hapticNote(coins >= 60 ? .success : (coins > 0 ? .warning : .error))
+        hapticNote(coins >= 60 * GamePay.boost ? .success : (coins > 0 ? .warning : .error))
         if coins > 0 { Economy.shared.earn(coins, .games, "Perfect pour (\(text))") }
         total += coins
         withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
@@ -651,7 +651,7 @@ struct Doner2048Game: View {
     @State private var paid = false
     @AppStorage("2048.best") private var best = 0
 
-    private var coins: Int { score / 10 }
+    private var coins: Int { score / 10 * GamePay.boost }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -869,7 +869,7 @@ final class JumperModel: NSObject, ObservableObject {
     private var last: CFTimeInterval = 0
 
     let platW: CGFloat = 68
-    var coins: Int { height / 10 + coinsGot * 20 }
+    var coins: Int { (height / 10 + coinsGot * 20) * GamePay.boost }
     var motionAvailable: Bool { motion.isDeviceMotionAvailable }
 
     func reset() {

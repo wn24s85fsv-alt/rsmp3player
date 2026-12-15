@@ -15,24 +15,24 @@ struct DuelGame {
 
 enum DuelCatalog {
     static let games: [DuelGame] = [
-        DuelGame(name: "Snake", emoji: "🐍", base: 60),
-        DuelGame(name: "Flappy", emoji: "🐦", base: 1_200),
-        DuelGame(name: "Döner stack", emoji: "🥙", base: 1_500),
-        DuelGame(name: "Döner rush", emoji: "🏃", base: 600),
-        DuelGame(name: "Meat slicer", emoji: "🔪", base: 400),
-        DuelGame(name: "Endless roller", emoji: "🛞", base: 800),
-        DuelGame(name: "Lock picker", emoji: "🔐", base: 400),
-        DuelGame(name: "Basketball", emoji: "🏀", base: 500),
-        DuelGame(name: "Sauce aim", emoji: "🎯", base: 400),
-        DuelGame(name: "Onion juggling", emoji: "🧅", base: 400),
-        DuelGame(name: "Tilt maze", emoji: "🌀", base: 300),
-        DuelGame(name: "Spit spinner", emoji: "🌪️", base: 400),
-        DuelGame(name: "Döner drop", emoji: "🧱", base: 1_000),
-        DuelGame(name: "Onion invaders", emoji: "👾", base: 600),
-        DuelGame(name: "Döner catch", emoji: "🧺", base: 2_000),
-        DuelGame(name: "Perfect pour", emoji: "🥤", base: 300),
-        DuelGame(name: "Döner 2048", emoji: "🔢", base: 600),
-        DuelGame(name: "Döner jumper", emoji: "🦘", base: 600)
+        DuelGame(name: "Snake", emoji: "🐍", base: 4_200),
+        DuelGame(name: "Flappy", emoji: "🐦", base: 300_000),
+        DuelGame(name: "Döner stack", emoji: "🥙", base: 375_000),
+        DuelGame(name: "Döner rush", emoji: "🏃", base: 42_000),
+        DuelGame(name: "Meat slicer", emoji: "🔪", base: 28_000),
+        DuelGame(name: "Endless roller", emoji: "🛞", base: 200_000),
+        DuelGame(name: "Lock picker", emoji: "🔐", base: 28_000),
+        DuelGame(name: "Basketball", emoji: "🏀", base: 35_000),
+        DuelGame(name: "Sauce aim", emoji: "🎯", base: 28_000),
+        DuelGame(name: "Onion juggling", emoji: "🧅", base: 28_000),
+        DuelGame(name: "Tilt maze", emoji: "🌀", base: 21_000),
+        DuelGame(name: "Spit spinner", emoji: "🌪️", base: 28_000),
+        DuelGame(name: "Döner drop", emoji: "🧱", base: 250_000),
+        DuelGame(name: "Onion invaders", emoji: "👾", base: 42_000),
+        DuelGame(name: "Döner catch", emoji: "🧺", base: 500_000),
+        DuelGame(name: "Perfect pour", emoji: "🥤", base: 21_000),
+        DuelGame(name: "Döner 2048", emoji: "🔢", base: 42_000),
+        DuelGame(name: "Döner jumper", emoji: "🦘", base: 42_000)
     ]
 
     static func game(_ name: String) -> DuelGame? { games.first { $0.name == name } }

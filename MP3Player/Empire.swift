@@ -33,7 +33,13 @@ struct PropertyType: Identifiable {
         .init(id: "airline", name: "Döner Air", emoji: "🛫", price: 50_000_000, rent: 19_000_000, minLevel: 34, blurb: "Every seat is priority. Every meal is döner."),
         .init(id: "cruise", name: "Cruise ship", emoji: "🛳️", price: 150_000_000, rent: 55_000_000, minLevel: 36, blurb: "All you can eat. The buffet is one giant spit."),
         .init(id: "moon", name: "Moon base", emoji: "🌕", price: 500_000_000, rent: 175_000_000, minLevel: 38, blurb: "Low gravity. The onions float."),
-        .init(id: "planet", name: "Planet Döner", emoji: "🪐", price: 2_000_000_000, rent: 650_000_000, minLevel: 40, blurb: "A whole planet. The rings are made of onion.")
+        .init(id: "planet", name: "Planet Döner", emoji: "🪐", price: 2_000_000_000, rent: 650_000_000, minLevel: 40, blurb: "A whole planet. The rings are made of onion."),
+        .init(id: "sun", name: "Döner Sun", emoji: "☀️", price: 8_000_000_000, rent: 2_600_000_000, minLevel: 40, blurb: "The hottest grill in the solar system. Never goes cold."),
+        .init(id: "galaxy", name: "Döner Galaxy", emoji: "🌌", price: 30_000_000_000, rent: 9_500_000_000, minLevel: 42, blurb: "Billions of stars, every one of them a spit."),
+        .init(id: "blackhole", name: "Black hole", emoji: "🕳️", price: 120_000_000_000, rent: 37_000_000_000, minLevel: 44, blurb: "Swallows döner forever. Still hungry."),
+        .init(id: "timemachine", name: "Döner time machine", emoji: "⏳", price: 500_000_000_000, rent: 150_000_000_000, minLevel: 46, blurb: "Sells tomorrow's döner today."),
+        .init(id: "multiverse", name: "Döner multiverse", emoji: "♾️", price: 2_000_000_000_000, rent: 600_000_000_000, minLevel: 48, blurb: "In every universe, you own the stand on the corner."),
+        .init(id: "spit", name: "The first spit", emoji: "🔥", price: 10_000_000_000_000, rent: 3_000_000_000_000, minLevel: 50, blurb: "Where every döner ever began. Now it's yours.")
     ]
 
     static func find(_ id: String) -> PropertyType? { all.first { $0.id == id } }

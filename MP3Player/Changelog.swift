@@ -13,6 +13,12 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "8.1", date: "Dec 15, 2026",
+            new: ["5 new VIP tiers after Diamond: Ruby, Emerald, Black card, Royal döner and ♿ Legend (1 billion bet, 25 % cashback, 10 million daily gift)",
+                  "6 more properties after Planet Döner: Döner Sun, Döner Galaxy, Black hole, Döner time machine, Döner multiverse and The first spit (level 50)"],
+            changed: ["Skill games that paid 100 coins now pay 25,000: Flappy (per pipe), Döner stack (per layer), Döner catch (per catch), Döner drop (per line, combo +2,500) and Endless roller (per coin)",
+                      "Every other skill game pays 70 times more (Snake, Döner rush, Meat slicer, Cover memory, Lock picker, Basketball, Sauce aim, Onion juggling, Tilt maze, Spit spinner, Onion invaders, Perfect pour, Döner 2048, Döner jumper, Guess the song)",
+                      "Knoblauch Kevin's duel scores and the skill-game goals in Bet on yourself grow to match"]),
         ChangelogEntry(version: "8.0.1", date: "Dec 15, 2026",
             new: ["6 new properties after the Private island: Döner Arena (level 30), Kebab Tower (32), Döner Air (34), Cruise ship (36), Moon base (38) and Planet Döner (40, 2 billion coins, 650 million rent an hour)"]),
         ChangelogEntry(version: "8.0", date: "Dec 15, 2026",
