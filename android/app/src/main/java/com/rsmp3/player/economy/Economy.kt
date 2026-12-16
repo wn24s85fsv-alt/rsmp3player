@@ -28,7 +28,7 @@ import kotlinx.serialization.Serializable
 object Economy {
     @Serializable
     data class Saved(
-        var balance: Int = 500,
+        var balance: Long = 500,
         var history: MutableList<CoinTransaction> = mutableListOf(),
         var xp: Int = 0,
         var items: MutableMap<String, Int> = mutableMapOf(),
@@ -78,7 +78,7 @@ object Economy {
 
     // MARK: Reading
 
-    val balance: Int get() = s.balance
+    val balance: Long get() = s.balance
     val history: List<CoinTransaction> get() = s.history
     val counters: Map<String, Double> get() = s.counters
     val unlocked: Set<String> get() = s.achievements.toSet()
@@ -139,16 +139,21 @@ object Economy {
 
     // MARK: Money
 
-    fun earn(amount: Int, category: CoinCategory, note: String) {
+    fun earn(amount: Int, category: CoinCategory, note: String) = earn(amount.toLong(), category, note)
+
+    /** Long version: rent and VIP gifts go far past 2 billion. */
+    fun earn(amount: Long, category: CoinCategory, note: String) {
         if (amount <= 0) return
         s.balance += amount
         record(amount, category, note)
-        if (category == CoinCategory.GAMES) listeners.forEach { it.skillCoins(amount, note) }
+        if (category == CoinCategory.GAMES) listeners.forEach { it.skillCoins(amount.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), note) }
         checkAchievements()
         save()
     }
 
-    fun spend(amount: Int, category: CoinCategory, note: String): Boolean {
+    fun spend(amount: Int, category: CoinCategory, note: String): Boolean = spend(amount.toLong(), category, note)
+
+    fun spend(amount: Long, category: CoinCategory, note: String): Boolean {
         if (amount <= 0) return true
         if (s.balance < amount) { show("Not enough ♿ coins"); return false }
         s.balance -= amount
@@ -157,7 +162,7 @@ object Economy {
         return true
     }
 
-    private fun record(amount: Int, category: CoinCategory, note: String) {
+    private fun record(amount: Long, category: CoinCategory, note: String) {
         // listening income is kept as one line per day
         if (category == CoinCategory.LISTENING) {
             val today = dayKey()
@@ -231,7 +236,7 @@ object Economy {
             var reward = 0
             for (lv in (before + 1)..after) reward += lv * 50
             s.balance += reward
-            record(reward, CoinCategory.LEVELS, "Reached level $after")
+            record(reward.toLong(), CoinCategory.LEVELS, "Reached level $after")
             _levelUp.value = after
         }
         checkAchievements()
@@ -272,7 +277,7 @@ object Economy {
             s.achievements += a.id
             reward += a.reward
             newest = a
-            s.history.add(0, CoinTransaction(amount = a.reward, category = CoinCategory.ACHIEVEMENTS, note = a.name))
+            s.history.add(0, CoinTransaction(amount = a.reward.toLong(), category = CoinCategory.ACHIEVEMENTS, note = a.name))
         }
         if (newest != null) {
             s.balance += reward
@@ -307,7 +312,7 @@ object Economy {
         s.listeningSeconds -= minutes * 60.0
         val coins = minutes * (if (coinBoosted) 2 else 1)
         s.balance += coins
-        record(coins, CoinCategory.LISTENING, "Listening to music")
+        record(coins.toLong(), CoinCategory.LISTENING, "Listening to music")
         s.counters["minutes"] = (s.counters["minutes"] ?: 0.0) + minutes
         listeners.forEach { it.listenedMinutes(minutes) }
         addXP(minutes * 2, "Listening")
@@ -411,22 +416,22 @@ object Economy {
 
     // MARK: Stats for the wallet
 
-    fun income(sinceMillis: Long): Int {
+    fun income(sinceMillis: Long): Long {
         val since = AppleDate.fromMillis(sinceMillis)
         return s.history.filter { it.date >= since && it.amount > 0 }.sumOf { it.amount }
     }
 
-    fun spending(sinceMillis: Long): Int {
+    fun spending(sinceMillis: Long): Long {
         val since = AppleDate.fromMillis(sinceMillis)
         return -s.history.filter { it.date >= since && it.amount < 0 }.sumOf { it.amount }
     }
 
     /** Totals per category, biggest first. */
-    fun totals(income: Boolean): List<Pair<CoinCategory, Int>> =
+    fun totals(income: Boolean): List<Pair<CoinCategory, Long>> =
         s.history.filter { if (income) it.amount > 0 else it.amount < 0 }
             .groupBy { it.category }
             .map { (cat, txs) -> cat to txs.sumOf { kotlin.math.abs(it.amount) } }
             .sortedByDescending { it.second }
 
-    val gamblingNet: Int get() = s.history.filter { it.category == CoinCategory.GAMBLING }.sumOf { it.amount }
+    val gamblingNet: Long get() = s.history.filter { it.category == CoinCategory.GAMBLING }.sumOf { it.amount }
 }
