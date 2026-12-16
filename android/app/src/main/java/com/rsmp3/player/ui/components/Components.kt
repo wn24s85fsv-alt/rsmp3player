@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -78,7 +79,7 @@ private fun PlopModifierImpl(onClick: () -> Unit): Modifier {
         .clickable(interactionSource = source, indication = null, onClick = onClick)
 }
 
-private fun PlopModifier(onClick: () -> Unit): Modifier = androidx.compose.ui.composed { PlopModifierImpl(onClick) }
+private fun PlopModifier(onClick: () -> Unit): Modifier = Modifier.composed { PlopModifierImpl(onClick) }
 
 /** The back arrow at the top left of every screen. */
 @Composable
