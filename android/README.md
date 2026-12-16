@@ -33,3 +33,19 @@ to an existing saved class.
 the old app. To use a private key instead, add the secrets `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD` (and optionally `ANDROID_KEY_ALIAS`). Changing the key once means
 uninstalling the app first.
+
+## Mini games (stage: games)
+- `games/GameKit.kt`: shared pieces for every game: `SkillPay` (skill games pay **1,000,000 ♿ per
+  point** on the Quest), `GameFrame`, `Playfield`, `FrameLoop`, `HoldPad`/`TapPad`, `RoundOver`,
+  `Best` scores, `pointerAll` (the controller ray hovers, so pointing works without pressing).
+- Skill (`games/skill/`): Flappy, Döner stack, Endless roller, Döner drop, Döner catch, Snake,
+  Guess the song, Döner rush, Meat slicer, Cover memory, Lock picker, Basketball, Sauce aim,
+  Onion juggling, Tilt maze, Spit spinner, Onion invaders, Perfect pour, Döner 2048, Döner jumper,
+  plus the daily Fortune cookie (a bonus, not a skill payout).
+  The phone's tilt games work by pointing: Lock picker (point around the lock), Tilt maze (the
+  ball rolls towards where you point), Döner jumper (the döner follows your pointer).
+- Just for fun (`games/justforfun/`): 123, 8-ball, Magic mirror, Tic-tac-toe, Döner clicker
+  (outside the economy).
+- Casino: Plinko (`games/casino/Plinko.kt`, with `BetChips`).
+- Apps row: Duel vs Knoblauch Kevin (`feature/duel/`, `duel.json`) and Bet on me
+  (`feature/selfbet/`, `selfbets.json`, keeps its own daily tally from economy events).
