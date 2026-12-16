@@ -3,6 +3,10 @@ name: Build IPA
 on:
   push:
     branches: [main]
+    # Android-only changes don't need a new iPhone build
+    paths-ignore:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
 permissions:

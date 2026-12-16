@@ -1,0 +1,75 @@
+name: Build Android APK (Quest)
+
+on:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Optional: your own signing key as secrets (ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD).
+      # Without them the key in android/keystore/ is used.
+      - name: Signing key from secrets
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=$KS_PASSWORD" >> "$GITHUB_ENV"
+            [ -n "$KS_ALIAS" ] && echo "KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
+          fi
+          true
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/rsmp3-quest.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rsmp3-quest-build-${{ github.run_number }}
+          path: rsmp3-quest.apk
+
+      # main (and manual runs) also publish the APK at a fixed download link:
+      # https://github.com/<owner>/<repo>/releases/download/android-latest/rsmp3-quest.apk
+      - name: Publish android-latest release
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest rsmp3-quest.apk \
+            --title "Quest APK (build ${{ github.run_number }})" \
+            --notes "Android build ${{ github.run_number }} for Meta Quest, from ${{ github.sha }}." \
+            --prerelease --target "${{ github.sha }}"

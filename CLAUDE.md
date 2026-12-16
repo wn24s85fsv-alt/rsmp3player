@@ -144,3 +144,11 @@ CI details:
 - **Feel:** haptics on actions. Serif italic lowercase for little status lines ("you won!!!", "you lost.").
 - **Humour:** döner, ♿ and onion jokes are part of the app's humour. Keep the owner's tone.
 - **Device:** you can't test on a device, so be careful, and ask the owner to report bugs.
+
+## Android / Meta Quest port
+
+- Lives in `android/` (Kotlin + Jetpack Compose, Media3). See `android/README.md` for the
+  layout and where each feature plugs in.
+- Built by `.github/workflows/build-apk.yml` on pushes that touch `android/`; the iOS build
+  ignores those paths. Pushes to `main` publish `releases/download/android-latest/rsmp3-quest.apk`.
+- Claude's sandbox has no Android SDK, so the CI build is the compile check.
