@@ -28,6 +28,14 @@ Rules from the iOS app still hold: every coin is the ♿ `CoinIcon` (never 🪙)
 stays outside the economy, gambling games use `Luck`, and never add a field without a default
 to an existing saved class.
 
+## Updates
+`update/Updater.kt` checks `releases/download/android-latest/version.json` at every app start
+(and from Settings › Updates). If `build` is higher than the app's versionCode, it downloads
+`rsmp3-quest.apk`, checks it is the same app with a higher build, and installs it with
+`PackageInstaller`. The first time, Android asks to allow "install unknown apps" for RSMP3;
+after that each update is one tap on Update (Android 12+ may skip even that once the app has
+installed itself). Auto update can be turned off in Settings › Updates.
+
 ## Signing
 `keystore/sideload.jks` (password `rsmp3sideload`) signs every build so updates install over
 the old app. To use a private key instead, add the secrets `ANDROID_KEYSTORE_BASE64`,

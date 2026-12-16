@@ -17,6 +17,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rsmp3.player.playback.PlayerController
+import com.rsmp3.player.update.UpdateBanner
 import com.rsmp3.player.ui.games.GameRegistry
 import com.rsmp3.player.ui.games.GamesHub
 import com.rsmp3.player.ui.home.HomeScreen
@@ -54,6 +55,7 @@ fun AppRoot() {
                 if (showMini) MiniPlayer(onOpen = { nav.navigate(Routes.PLAYER) })
             }
             EconomyOverlay()
+            UpdateBanner()
         }
     }
 }

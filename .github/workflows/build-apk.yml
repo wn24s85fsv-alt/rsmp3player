@@ -55,10 +55,27 @@ jobs:
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/rsmp3-quest.apk"
 
+      # The in-app updater reads this (Settings › Updates) and compares "build" with its versionCode.
+      - name: Write version.json
+        working-directory: .
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          build = int(os.environ["BUILD_NUMBER"])
+          notes = (os.environ.get("MSG") or "").strip().splitlines()
+          json.dump({"build": build, "version": f"0.1.{build}", "notes": notes[0] if notes else ""},
+                    open("version.json", "w"))
+          PY
+          cat version.json
+
       - uses: actions/upload-artifact@v4
         with:
           name: rsmp3-quest-build-${{ github.run_number }}
-          path: rsmp3-quest.apk
+          path: |
+            rsmp3-quest.apk
+            version.json
 
       # main (and manual runs) also publish the APK at a fixed download link:
       # https://github.com/<owner>/<repo>/releases/download/android-latest/rsmp3-quest.apk
@@ -69,7 +86,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete android-latest --yes --cleanup-tag || true
-          gh release create android-latest rsmp3-quest.apk \
+          gh release create android-latest rsmp3-quest.apk version.json \
             --title "Quest APK (build ${{ github.run_number }})" \
             --notes "Android build ${{ github.run_number }} for Meta Quest, from ${{ github.sha }}." \
             --prerelease --target "${{ github.sha }}"
