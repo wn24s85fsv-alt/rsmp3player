@@ -75,10 +75,17 @@ CI details:
 - **AnimatedCover.swift:** `Song.mp4` next to `Song.mp3` loops as the cover.
 - **Search.swift**, **Gravity.swift** (tilt physics home screen), **Shake.swift** (shake, ghost gesture, dynamic
   "welcome back." intro), **Theme.swift** (themes, Liquid Glass, `LiquidGlassBackground`, colour from cover).
-- **SettingsView.swift:** dropdown cards in this order: Updates (+ update log), Themes, EQ, Crossfade, Slowed+reverb,
+- **SettingsView.swift:** dropdown cards in this order: Updates (+ update log), Sync, Themes, EQ, Crossfade, Slowed+reverb,
   Nightcore, Leveling, Sleep timer, Resume, Playback, 8D, Boost, Width, Vinyl, Vocals, Games titles, Formatter, MP4.
 - **FormatterView.swift** + **TagEditor.swift:** ID3/FLAC tag editor for files in `RSFormat`.
   - The purple "Artist & album to all songs" button copies only artist and album.
+- **CloudSync.swift:** live sync of the game save with the iPad and the Quest app (Firebase Realtime Database via
+  REST + server-sent events, no SDK). Path `sync/<CODE>/<name>` holds `{json, at, by, xp}`; `json` is the store's
+  save as-is. Synced stores: economy, quests, empire, finance, pet, duel, selfbets. Each store calls
+  `CloudSync.shared.touch("<name>")` in `save()` and has `syncData()` / `applySynced(_:)` at the end of its file.
+  A new synced store needs both plus an entry in `CloudSync.channels` (and the name in Android's `CloudSync.names`).
+  Conflict rule: the other device's save wins unless this one changed too and has more XP.
+  DB URL: GitHub secret `SYNC_DB_URL` (Info.plist `SyncDatabaseURL`) or typed in Settings › Sync.
 - **Updater.swift**, **Changelog.swift**, **VideoPlayer.swift** (MP4 player, AppDelegate orientation),
   **Shortcuts.swift** (Siri "heart current song").
 
