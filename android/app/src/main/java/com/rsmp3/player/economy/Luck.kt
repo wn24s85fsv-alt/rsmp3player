@@ -9,6 +9,7 @@ val secureRandom = SecureRandom()
 object Prices {
     const val FACTOR = 1.15
     fun up(n: Int): Int = Math.round(n * FACTOR).toInt()
+    fun up(n: Long): Long = Math.round(n * FACTOR)
 }
 
 /**

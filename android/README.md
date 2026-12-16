@@ -19,7 +19,7 @@ that touches `android/`). Pushes to `main` publish the APK at
 ## Where later stages plug in
 | Stage | Files to touch |
 |---|---|
-| Shop & full economy | `feature/shop/ShopScreen.kt`, `feature/profile/ProfileScreen.kt`, `feature/wallet/`; black-market items via `Shop.register(...)` |
+| Shop & full economy | `feature/shop/ShopScreen.kt` (done), `feature/vip/VIPScreen.kt` (data in `Quests`), `feature/empire/` (real estate, `empire.json`; crypto/rivals/heists add fields to `EmpireState`), `feature/profile/`, `feature/wallet/`; black-market items via `Shop.register(...)`. Coin amounts are `Long` (balance, transactions); `earn`/`spend`/`CoinAmount` take Int or Long |
 | Pet & quests | `feature/pet/`, `feature/quests/`; quests listen to the economy with `Economy.addListener(EconomyListener)`; own save file with `JsonFile("quests.json", …)` |
 | Tap games | add `GameEntry`s to `games/casino/CasinoGames.kt`, `games/skill/SkillGames.kt`, `games/justforfun/FunGames.kt` |
 | Audio effects | `playback/AudioEffects.kt` (Media3 `AudioProcessor` chain), speed/pitch via `playbackParameters`, settings cards in `ui/settings/SettingsScreen.kt` (`SettingsCards.list`) |

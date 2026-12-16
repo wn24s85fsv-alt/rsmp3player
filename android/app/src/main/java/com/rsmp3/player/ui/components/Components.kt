@@ -113,7 +113,11 @@ fun CoinIcon(size: Dp = 18.dp, modifier: Modifier = Modifier) {
 
 /** "1,234 (coin)" */
 @Composable
-fun CoinAmount(amount: Int, modifier: Modifier = Modifier, size: Dp = 16.dp, color: Color = Palette.text) {
+fun CoinAmount(amount: Int, modifier: Modifier = Modifier, size: Dp = 16.dp, color: Color = Palette.text) =
+    CoinAmount(amount.toLong(), modifier, size, color)
+
+@Composable
+fun CoinAmount(amount: Long, modifier: Modifier = Modifier, size: Dp = 16.dp, color: Color = Palette.text) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(NumberFormat.getIntegerInstance().format(amount), color = color, fontWeight = FontWeight.SemiBold, fontSize = (size.value * 1.05f).sp)
         CoinIcon(size)
