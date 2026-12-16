@@ -37,6 +37,7 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UpdateBaseURL: "$(UPDATE_BASE_URL)"
+        SyncDatabaseURL: "$(SYNC_DB_URL)"
         UIBackgroundModes: [audio]
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
@@ -56,6 +57,7 @@ targets:
         CLANG_ENABLE_OBJC_ARC: "YES"
         OTHER_LDFLAGS: ["-lc++", "-lz", "-lsqlite3"]
         UPDATE_BASE_URL: ""
+        SYNC_DB_URL: ""
   LiveActivity:
     type: app-extension
     platform: iOS

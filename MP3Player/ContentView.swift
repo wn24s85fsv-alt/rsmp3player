@@ -98,10 +98,13 @@ struct ContentView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { GhostGesture.shared.install() }
         }
         .task { await updater.check() }
+        .task { CloudSync.shared.wake() }
         .onChange(of: scenePhase) { _, phase in
             player.stats.setForeground(phase == .active)
             if phase != .active { player.saveResume() }
+            if phase == .background { CloudSync.shared.goingToBackground() }
             if phase == .active {
+                CloudSync.shared.wake()
                 player.reload()
                 player.refreshLiveActivity()
                 EmpireStore.shared.payHourlyRent()

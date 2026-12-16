@@ -357,6 +357,7 @@ final class FinanceStore: ObservableObject {
     }
 
     func save() {
+        CloudSync.shared.touch("finance")
         if let data = try? JSONEncoder().encode(f) { try? data.write(to: Self.url, options: .atomic) }
     }
 }
@@ -1166,5 +1167,19 @@ struct ScratchCardView: View {
         } else {
             Economy.shared.lost(Self.price)
         }
+    }
+}
+
+// MARK: - Cloud sync (CloudSync.swift)
+
+extension FinanceStore {
+    func syncData() -> Data? { try? JSONEncoder().encode(f) }
+
+    /// Takes over the save from another device. Returns it re-encoded, or nil if it doesn't decode.
+    func applySynced(_ data: Data) -> Data? {
+        guard let new = try? JSONDecoder().decode(FinanceState.self, from: data) else { return nil }
+        f = new
+        save()
+        return try? JSONEncoder().encode(new)
     }
 }

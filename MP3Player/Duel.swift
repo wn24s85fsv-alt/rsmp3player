@@ -126,6 +126,7 @@ final class DuelStore: ObservableObject {
     }
 
     private func save() {
+        CloudSync.shared.touch("duel")
         if let data = try? JSONEncoder().encode(s) { try? data.write(to: Self.url, options: .atomic) }
     }
 
@@ -411,5 +412,19 @@ struct DuelView: View {
         }
         .padding(16)
         .themedSurface(cornerRadius: 22)
+    }
+}
+
+// MARK: - Cloud sync (CloudSync.swift)
+
+extension DuelStore {
+    func syncData() -> Data? { try? JSONEncoder().encode(s) }
+
+    /// Takes over the save from another device. Returns it re-encoded, or nil if it doesn't decode.
+    func applySynced(_ data: Data) -> Data? {
+        guard let new = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
+        s = new
+        save()
+        return try? JSONEncoder().encode(new)
     }
 }

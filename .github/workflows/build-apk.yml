@@ -50,6 +50,9 @@ jobs:
           true
 
       - name: Build APK
+        env:
+          # Firebase Realtime Database URL for live sync (optional; can also be typed in Settings › Sync)
+          SYNC_DB_URL: ${{ secrets.SYNC_DB_URL }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease

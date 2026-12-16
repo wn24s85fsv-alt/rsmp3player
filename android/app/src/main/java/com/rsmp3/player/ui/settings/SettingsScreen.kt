@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,7 +37,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rsmp3.player.BuildConfig
+import com.rsmp3.player.data.CloudSync
 import com.rsmp3.player.library.Library
+import com.rsmp3.player.ui.theme.SerifItalic
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.runtime.remember
+import java.text.DateFormat
+import java.util.Date
 import com.rsmp3.player.ui.components.ScreenHeader
 import com.rsmp3.player.ui.components.glass
 import com.rsmp3.player.ui.components.plop
@@ -53,6 +66,7 @@ class SettingsCard(val id: String, val emoji: String, val title: String, val con
 object SettingsCards {
     val list: List<SettingsCard> = listOf(
         SettingsCard("updates", "⬇️", "Updates") { UpdatesCard() },
+        SettingsCard("sync", "🔄", "Sync") { SyncCard() },
         SettingsCard("library", "📁", "Music folder") { LibraryCard() },
     )
 }
@@ -119,4 +133,77 @@ private fun LibraryCard() {
         SettingsButton(if (root == null) "Choose folder" else "Change folder") { picker.launch(null) }
         if (root != null) SettingsButton("Rescan") { Library.reload() }
     }
+}
+
+@Composable
+private fun SyncCard() {
+    val status by CloudSync.status.collectAsState()
+    val code by CloudSync.code.collectAsState()
+    val on by CloudSync.isOn.collectAsState()
+    val last by CloudSync.lastSync.collectAsState()
+    val problem by CloudSync.problem.collectAsState()
+    val waiting by CloudSync.waiting.collectAsState()
+    var typed by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf(CloudSync.typedURL) }
+    var wrong by remember { mutableStateOf(false) }
+
+    val (line, color) = when (val st = status) {
+        CloudSync.Status.Off -> "sync is off." to Palette.secondary
+        CloudSync.Status.NotSetUp -> "waiting for setup." to Palette.secondary
+        CloudSync.Status.Connecting -> "connecting…" to Palette.secondary
+        CloudSync.Status.Live -> (if (last != null) "live. last sync " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(last!!)) else "live.") to Color(0xFF34C759)
+        is CloudSync.Status.Offline -> "offline (${st.why}). retrying…" to Color(0xFFFF9F0A)
+    }
+    Text(line, style = SerifItalic.copy(fontSize = 17.sp), color = color)
+    problem?.let { Text(it, color = Color(0xFFFF9F0A), fontSize = 14.sp) }
+    if (waiting.isNotEmpty()) {
+        Text("Restart the app to finish syncing: ${waiting.joinToString()}.", color = Color(0xFFFF9F0A), fontSize = 14.sp)
+    }
+
+    if (CloudSync.builtInURL.isEmpty()) {
+        Text("Database URL", color = Palette.secondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        SyncField(url, "https://…firebasedatabase.app", KeyboardType.Uri, KeyboardCapitalization.None) {
+            url = it; CloudSync.typedURL = it
+        }
+    }
+
+    if (code.isEmpty()) {
+        Text("Type the code from your iPhone (Settings › Sync):", color = Palette.secondary, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SyncField(typed, "XXXX-XXXX-XXXX", KeyboardType.Ascii, KeyboardCapitalization.Characters) { typed = it; wrong = false }
+            }
+            SettingsButton("Join") { wrong = !CloudSync.join(typed); if (!wrong) typed = "" }
+        }
+        if (wrong) Text("that's not a code.", style = SerifItalic.copy(fontSize = 15.sp), color = Color(0xFFFF9F0A))
+        SettingsButton("Or create a new code here") { CloudSync.createCode() }
+    } else {
+        Text(CloudSync.displayCode, color = Palette.text, fontSize = 22.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingsButton(if (on) "Turn off" else "Turn on") { CloudSync.setOn(!on) }
+            SettingsButton("Sync now") { CloudSync.syncNow() }
+            SettingsButton("Leave") { CloudSync.leave() }
+        }
+    }
+    Text("Coins, level, items, missions and VIP, real estate, pet, duels and self-bets sync live with the iPhone. " +
+        "If both changed something while offline, the one with more XP wins.", color = Palette.secondary, fontSize = 14.sp)
+}
+
+@Composable
+private fun SyncField(value: String, hint: String, type: KeyboardType, caps: KeyboardCapitalization, onChange: (String) -> Unit) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = TextStyle(color = Palette.text, fontSize = 17.sp, fontFamily = FontFamily.Monospace),
+        cursorBrush = SolidColor(Palette.accent),
+        keyboardOptions = KeyboardOptions(keyboardType = type, capitalization = caps, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Palette.glass).padding(12.dp),
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) Text(hint, color = Palette.secondary, fontSize = 17.sp, fontFamily = FontFamily.Monospace)
+                inner()
+            }
+        },
+    )
 }

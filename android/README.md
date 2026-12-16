@@ -28,6 +28,14 @@ Rules from the iOS app still hold: every coin is the ♿ `CoinIcon` (never 🪙)
 stays outside the economy, gambling games use `Luck`, and never add a field without a default
 to an existing saved class.
 
+## Live sync with the iPhone
+`data/CloudSync.kt` (same protocol as `MP3Player/CloudSync.swift`): Firebase Realtime Database
+over REST + server-sent events. Settings › Sync: type the code from the iPhone. Every
+`JsonFile` registers itself in `Stores.files`; its writes are uploaded a few seconds later.
+`JsonFile.writeNow` keeps JSON fields the Quest doesn't know, so iPhone-only progress survives.
+A store shows a save from the other device live if it sets `file.onRemote = { state = it; refresh UI }`
+(Economy does). Stores without it get the save on the next app start (`saves/sync-inbox/`).
+
 ## Signing
 `keystore/sideload.jks` (password `rsmp3sideload`) signs every build so updates install over
 the old app. To use a private key instead, add the secrets `ANDROID_KEYSTORE_BASE64`,
