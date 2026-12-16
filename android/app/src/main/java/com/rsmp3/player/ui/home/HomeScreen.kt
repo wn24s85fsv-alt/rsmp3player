@@ -41,6 +41,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import com.rsmp3.player.feature.stats.WrappedHeart
 import com.rsmp3.player.library.Library
 import com.rsmp3.player.library.Playlist
 import com.rsmp3.player.ui.components.CoinAmount
@@ -60,6 +63,8 @@ fun HomeScreen(
     openGames: () -> Unit,
     openSettings: () -> Unit,
     openWallet: () -> Unit,
+    openStats: () -> Unit = {},
+    openWrapped: () -> Unit = {},
 ) {
     val playlists by Library.playlists.collectAsState()
     val root by Library.root.collectAsState()
@@ -68,7 +73,11 @@ fun HomeScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 20.dp, top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("welcome back.", style = SerifItalic.copy(fontSize = 30.sp), color = Palette.text, modifier = Modifier.weight(1f))
+            // hold "welcome back." for your stats (iOS: hold 3 s on the home screen)
+            Text("welcome back.", style = SerifItalic.copy(fontSize = 30.sp), color = Palette.text,
+                modifier = Modifier.weight(1f).pointerInput(Unit) { detectTapGestures(onLongPress = { openStats() }) })
+            WrappedHeart(openWrapped)
+            Spacer(Modifier.size(6.dp))
             Box(Modifier.glass(22.dp).plop(openWallet).padding(horizontal = 14.dp, vertical = 10.dp)) {
                 CoinAmount(eco.balance)
             }
