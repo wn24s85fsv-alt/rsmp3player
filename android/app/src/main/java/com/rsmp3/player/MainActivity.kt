@@ -3,6 +3,7 @@ package com.rsmp3.player
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import com.rsmp3.player.feature.stats.Stats
 import com.rsmp3.player.library.Library
 import com.rsmp3.player.playback.PlayerController
 import com.rsmp3.player.ui.AppRoot
@@ -15,6 +16,16 @@ class MainActivity : ComponentActivity() {
         setContent { AppRoot() }
         // looks for a new build on GitHub; with auto update on it downloads and installs it
         Updater.checkAtLaunch(applicationContext)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Stats.setForeground(true)
+    }
+
+    override fun onStop() {
+        Stats.setForeground(false)
+        super.onStop()
     }
 
     override fun onResume() {

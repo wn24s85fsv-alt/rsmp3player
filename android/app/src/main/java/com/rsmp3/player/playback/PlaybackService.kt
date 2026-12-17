@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.rsmp3.player.economy.Economy
+import com.rsmp3.player.feature.stats.Stats
 
 /**
  * Plays music in the background (also when the panel is closed on Quest) and shows the
@@ -35,6 +36,7 @@ class PlaybackService : MediaSessionService() {
             session?.player?.let { p ->
                 if (p.isPlaying) {
                     Economy.listened(tickMs / 1000.0 * p.playbackParameters.speed.coerceAtMost(1f))
+                    Stats.listened(tickMs / 1000.0)
                     Resume.save(p)
                 }
             }
@@ -61,7 +63,26 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         player.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) = Resume.save(player)
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                Resume.save(player)
+                // stats: a skip is leaving a song by hand before it counted as a play
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                    Stats.markSkipIfNeeded()
+                }
+                if (mediaItem != null) {
+                    val meta = mediaItem.mediaMetadata
+                    Stats.begin(
+                        key = mediaItem.mediaId,
+                        title = meta.title?.toString() ?: mediaItem.mediaId.substringAfterLast('/').substringBeforeLast('.'),
+                        playlist = meta.extras?.getString(PlayerController.EXTRA_PLAYLIST) ?: mediaItem.mediaId.substringBefore('/'),
+                        durationSec = 0.0,
+                    )
+                }
+            }
+            override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+                val key = player.currentMediaItem?.mediaId ?: return
+                Stats.updateInfo(key, null, mediaMetadata.artist?.toString(), mediaMetadata.albumTitle?.toString())
+            }
             override fun onIsPlayingChanged(isPlaying: Boolean) = Resume.save(player)
         })
         session = MediaSession.Builder(this, player)
