@@ -35,6 +35,13 @@ to an existing saved class.
 `PackageInstaller`. The first time, Android asks to allow "install unknown apps" for RSMP3;
 after that each update is one tap on Update (Android 12+ may skip even that once the app has
 installed itself). Auto update can be turned off in Settings › Updates.
+## Live sync with the iPhone
+`data/CloudSync.kt` (same protocol as `MP3Player/CloudSync.swift`): Firebase Realtime Database
+over REST + server-sent events. Settings › Sync: type the code from the iPhone. Every
+`JsonFile` registers itself in `Stores.files`; its writes are uploaded a few seconds later.
+`JsonFile.writeNow` keeps JSON fields the Quest doesn't know, so iPhone-only progress survives.
+A store shows a save from the other device live if it sets `file.onRemote = { state = it; refresh UI }`
+(Economy does). Stores without it get the save on the next app start (`saves/sync-inbox/`).
 
 ## Signing
 `keystore/sideload.jks` (password `rsmp3sideload`) signs every build so updates install over

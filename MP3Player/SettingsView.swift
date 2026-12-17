@@ -49,6 +49,9 @@ struct SettingsView: View {
                     }
                     .themedSurface(cornerRadius: 20)
 
+                    // Sync with the Quest / iPad
+                    SyncSection()
+
                     // Themes (dropdown)
                     VStack(spacing: 0) {
                         Button {
@@ -654,6 +657,17 @@ private struct NightcoreContent: View {
 
             Text("Faster and higher, like the classic nightcore edits. Sparkle adds bright highs and a bit of bass punch. Turning it on switches Slowed + reverb off.")
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Sync
+
+private struct SyncSection: View {
+    @ObservedObject private var sync = CloudSync.shared
+    var body: some View {
+        DropdownCard(icon: "arrow.triangle.2.circlepath", title: "Sync", value: sync.summary) {
+            SyncSettingsContent()
         }
     }
 }

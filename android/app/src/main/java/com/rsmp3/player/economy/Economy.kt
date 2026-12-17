@@ -66,6 +66,8 @@ object Economy {
     fun init() {
         file = JsonFile("economy.json", Saved.serializer())
         s = file.load { fresh() }
+        // a save from the iPhone/iPad (cloud sync) replaces the wallet live
+        file.onRemote = { s = it; _revision.value += 1 }
         if (!file.exists()) save()
     }
 

@@ -172,6 +172,7 @@ final class Quests: ObservableObject {
     }
 
     private func save() {
+        CloudSync.shared.touch("quests")
         if let data = try? JSONEncoder().encode(s) { try? data.write(to: Self.url, options: .atomic) }
     }
 
@@ -598,5 +599,19 @@ struct VIPView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
         .themedSurface(cornerRadius: 22)
+    }
+}
+
+// MARK: - Cloud sync (CloudSync.swift)
+
+extension Quests {
+    func syncData() -> Data? { try? JSONEncoder().encode(s) }
+
+    /// Takes over the save from another device. Returns it re-encoded, or nil if it doesn't decode.
+    func applySynced(_ data: Data) -> Data? {
+        guard let new = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
+        s = new
+        save()
+        return try? JSONEncoder().encode(new)
     }
 }

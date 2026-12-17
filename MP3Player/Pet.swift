@@ -264,6 +264,7 @@ final class PetStore: ObservableObject {
     }
 
     func save() {
+        CloudSync.shared.touch("pet")
         if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data, forKey: Self.key) }
     }
 }
@@ -733,5 +734,19 @@ private struct PetParticle: View {
             .opacity(go ? 0 : 1)
             .onAppear { withAnimation(.easeOut(duration: 0.9)) { go = true } }
             .allowsHitTesting(false)
+    }
+}
+
+// MARK: - Cloud sync (CloudSync.swift)
+
+extension PetStore {
+    func syncData() -> Data? { try? JSONEncoder().encode(p) }
+
+    /// Takes over the save from another device. Returns it re-encoded, or nil if it doesn't decode.
+    func applySynced(_ data: Data) -> Data? {
+        guard let new = try? JSONDecoder().decode(PetState.self, from: data) else { return nil }
+        p = new
+        save()
+        return try? JSONEncoder().encode(new)
     }
 }

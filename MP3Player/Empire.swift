@@ -571,6 +571,7 @@ final class EmpireStore: ObservableObject {
     fileprivate func setBoomToday() { e.boomDay = StatsStore.dayKey(Date()) }
 
     func save() {
+        CloudSync.shared.touch("empire")
         if let data = try? JSONEncoder().encode(e) { try? data.write(to: Self.url, options: .atomic) }
     }
 }
@@ -723,5 +724,19 @@ struct RandomEvent: Identifiable {
             _ = eco.spend(n, .gambling, "Lost Zoran's bet")
             return "😈 Zoran won. -\(n)"
         }
+    }
+}
+
+// MARK: - Cloud sync (CloudSync.swift)
+
+extension EmpireStore {
+    func syncData() -> Data? { try? JSONEncoder().encode(e) }
+
+    /// Takes over the save from another device. Returns it re-encoded, or nil if it doesn't decode.
+    func applySynced(_ data: Data) -> Data? {
+        guard let new = try? JSONDecoder().decode(EmpireState.self, from: data) else { return nil }
+        e = new
+        save()
+        return try? JSONEncoder().encode(new)
     }
 }
