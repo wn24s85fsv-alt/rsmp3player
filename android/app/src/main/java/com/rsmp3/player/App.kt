@@ -7,6 +7,8 @@ import com.rsmp3.player.feature.empire.PropertyStore
 import com.rsmp3.player.feature.quests.Quests
 import com.rsmp3.player.feature.pet.PetStore
 import com.rsmp3.player.feature.stats.Stats
+import com.rsmp3.player.feature.duel.DuelStore
+import com.rsmp3.player.feature.selfbet.SelfBetStore
 import com.rsmp3.player.library.Library
 
 class App : Application() {
@@ -19,5 +21,7 @@ class App : Application() {
         PetStore.init()
         Stats.init()
         Library.init(this)
+        DuelStore.init()
+        SelfBetStore.init()
     }
 }

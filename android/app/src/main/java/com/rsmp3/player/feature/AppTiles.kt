@@ -1,7 +1,9 @@
 package com.rsmp3.player.feature
 
 import com.rsmp3.player.feature.empire.PropertiesScreen
+import com.rsmp3.player.feature.duel.DuelScreen
 import com.rsmp3.player.feature.pet.PetScreen
+import com.rsmp3.player.feature.selfbet.SelfBetScreen
 import com.rsmp3.player.feature.profile.ProfileScreen
 import com.rsmp3.player.feature.quests.QuestsScreen
 import com.rsmp3.player.feature.quests.Quests
@@ -24,5 +26,7 @@ object AppTiles {
         GameEntry("quests", "Missions", Section.APPS, icon = { EmojiIcon("🎯") }) { QuestsScreen(it) },
         GameEntry("vip", "VIP", Section.APPS, icon = { EmojiIcon(Quests.tier.emoji) }) { VIPScreen(it) },
         GameEntry("estate", "Estate", Section.APPS, icon = { EmojiIcon("🏘️") }) { PropertiesScreen(it) },
+        GameEntry("duel", "Duel", Section.APPS, icon = { EmojiIcon("🧄") }) { DuelScreen(it) },
+        GameEntry("selfbet", "Bet on me", Section.APPS, icon = { EmojiIcon("🤞") }) { SelfBetScreen(it) },
     )
 }
