@@ -41,6 +41,7 @@ import com.rsmp3.player.ui.components.ScreenHeader
 import com.rsmp3.player.ui.components.glass
 import com.rsmp3.player.ui.components.plop
 import com.rsmp3.player.ui.theme.Palette
+import com.rsmp3.player.update.UpdatesCardContent
 
 /** One dropdown card in Settings. */
 class SettingsCard(val id: String, val emoji: String, val title: String, val content: @Composable () -> Unit)
@@ -98,11 +99,7 @@ fun SettingsButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun UpdatesCard() {
-    Text("Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})", color = Palette.text)
-    Text("New builds appear on GitHub under Releases › android-latest. Install the new APK with SideQuest or adb; " +
-        "it installs over this one and keeps your coins and settings.", color = Palette.secondary, fontSize = 14.sp)
-}
+private fun UpdatesCard() = UpdatesCardContent()
 
 @Composable
 private fun LibraryCard() {
