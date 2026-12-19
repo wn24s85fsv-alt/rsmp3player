@@ -13,8 +13,14 @@ import androidx.compose.ui.unit.sp
 object Palette {
     val background = Color(0xFF000000)
     val surface = Color(0xFF141418)
-    val glass = Color(0x1FFFFFFF)
-    val glassBorder = Color(0x26FFFFFF)
+    /** Card and button surface. Follows Settings › Themes (tinted glass in Liquid Glass). */
+    val glass: Color
+        get() = when (ThemeStore.theme) {
+            AppTheme.OLED -> Color(0x1FFFFFFF)
+            else -> ThemeStore.surfaceTint?.copy(alpha = 0.32f) ?: Color(0x29FFFFFF)
+        }
+    val glassBorder: Color
+        get() = if (ThemeStore.theme == AppTheme.OLED) Color(0x26FFFFFF) else Color(0x40FFFFFF)
     val text = Color(0xFFF2F2F7)
     val secondary = Color(0x99EBEBF5)
     val accent = Color(0xFFFF375F)

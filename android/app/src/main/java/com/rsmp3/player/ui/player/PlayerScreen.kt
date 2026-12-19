@@ -54,6 +54,7 @@ import com.rsmp3.player.ui.components.glass
 import com.rsmp3.player.ui.components.plop
 import com.rsmp3.player.ui.home.Artwork
 import com.rsmp3.player.ui.theme.Palette
+import com.rsmp3.player.ui.theme.ThemeStore
 import kotlinx.coroutines.delay
 
 /** The cover to show: the picture inside the song, else the playlist cover. */
@@ -86,7 +87,8 @@ fun PlayerScreen(onBack: () -> Unit) {
             BackArrow(onBack)
             Spacer(Modifier.height(12.dp))
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Artwork(now.cover(), Modifier.fillMaxSize(0.92f).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)), corner = 24)
+                if (ThemeStore.vinyl) VinylRecord(now.cover(), now.isPlaying, Modifier.fillMaxSize(0.92f))
+                else Artwork(now.cover(), Modifier.fillMaxSize(0.92f).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)), corner = 24)
             }
         }
         Spacer(Modifier.width(36.dp))

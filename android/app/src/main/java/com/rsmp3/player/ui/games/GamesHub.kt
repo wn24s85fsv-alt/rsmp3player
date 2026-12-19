@@ -29,6 +29,7 @@ import com.rsmp3.player.ui.components.plop
 import com.rsmp3.player.ui.components.rememberEconomy
 import com.rsmp3.player.ui.theme.Palette
 import com.rsmp3.player.ui.theme.SerifItalic
+import com.rsmp3.player.ui.theme.ThemeStore
 
 /** The hidden fun side (iOS: triple-tap on the home screen). */
 @Composable
@@ -79,7 +80,7 @@ fun GameTile(game: GameEntry, onClick: () -> Unit) {
     Column(Modifier.plop(onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).glass(26.dp), contentAlignment = Alignment.Center) { game.icon() }
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(game.title, style = SerifItalic.copy(fontSize = 17.sp), color = Palette.text, textAlign = TextAlign.Center)
+            Text(game.title, style = SerifItalic.copy(fontSize = 17.sp), color = ThemeStore.gamesTitleColor, textAlign = TextAlign.Center)
             if (game.coins) CoinIcon(13.dp, Modifier.padding(start = 4.dp))
         }
     }
