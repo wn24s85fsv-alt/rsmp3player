@@ -27,6 +27,7 @@ object AppTiles {
         GameEntry("vip", "VIP", Section.APPS, icon = { EmojiIcon(Quests.tier.emoji) }) { VIPScreen(it) },
         GameEntry("estate", "Estate", Section.APPS, icon = { EmojiIcon("🏘️") }) { PropertiesScreen(it) },
         GameEntry("duel", "Duel", Section.APPS, icon = { EmojiIcon("🧄") }) { DuelScreen(it) },
+        GameEntry("boss", "Boss", Section.APPS, icon = { EmojiIcon("🧅") }) { com.rsmp3.player.games.boss.BossFightScreen(it) },
         GameEntry("selfbet", "Bet on me", Section.APPS, icon = { EmojiIcon("🤞") }) { SelfBetScreen(it) },
     )
 }
