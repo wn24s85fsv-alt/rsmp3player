@@ -16,7 +16,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.rsmp3.player.feature.stats.StatsScreen
+import com.rsmp3.player.feature.stats.WrappedScreen
 import com.rsmp3.player.playback.PlayerController
+import com.rsmp3.player.update.UpdateBanner
 import com.rsmp3.player.ui.games.GameRegistry
 import com.rsmp3.player.ui.games.GamesHub
 import com.rsmp3.player.ui.home.HomeScreen
@@ -35,6 +38,8 @@ object Routes {
     const val GAMES = "games"
     const val GAME = "game/{id}"
     const val SETTINGS = "settings"
+    const val STATS = "stats"
+    const val WRAPPED = "wrapped"
 
     fun playlist(name: String) = "playlist/${Uri.encode(name)}"
     fun game(id: String) = "game/${Uri.encode(id)}"
@@ -54,6 +59,7 @@ fun AppRoot() {
                 if (showMini) MiniPlayer(onOpen = { nav.navigate(Routes.PLAYER) })
             }
             EconomyOverlay()
+            UpdateBanner()
         }
     }
 }
@@ -68,6 +74,8 @@ private fun AppNav(nav: NavHostController) {
                 openGames = { nav.navigate(Routes.GAMES) },
                 openSettings = { nav.navigate(Routes.SETTINGS) },
                 openWallet = { nav.navigate(Routes.game("wallet")) },
+                openStats = { nav.navigate(Routes.STATS) },
+                openWrapped = { nav.navigate(Routes.WRAPPED) },
             )
         }
         composable(Routes.PLAYLIST) { entry ->
@@ -82,5 +90,7 @@ private fun AppNav(nav: NavHostController) {
             if (game == null) LaunchedEffect(id) { back() } else game.screen(back)
         }
         composable(Routes.SETTINGS) { SettingsScreen(onBack = back) }
+        composable(Routes.STATS) { StatsScreen(onBack = back, openPlayer = { nav.navigate(Routes.PLAYER) }) }
+        composable(Routes.WRAPPED) { WrappedScreen(onClose = back) }
     }
 }

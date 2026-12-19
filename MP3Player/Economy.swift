@@ -804,6 +804,7 @@ final class Economy: ObservableObject {
     }
 
     func save() {
+        CloudSync.shared.touch("economy")
         saveTask?.cancel()
         let snapshot = s
         let url = Self.url
@@ -1086,4 +1087,18 @@ private struct LevelUpCard: View {
 enum GamePay {
     nonisolated static let big = 25_000
     nonisolated static let boost = 70
+}
+
+// MARK: - Cloud sync (CloudSync.swift)
+
+extension Economy {
+    func syncData() -> Data? { try? JSONEncoder().encode(s) }
+
+    /// Takes over the save from another device. Returns it re-encoded, or nil if it doesn't decode.
+    func applySynced(_ data: Data) -> Data? {
+        guard let new = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
+        s = new
+        save()
+        return try? JSONEncoder().encode(new)
+    }
 }

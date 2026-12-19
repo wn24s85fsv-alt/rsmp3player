@@ -31,7 +31,7 @@ enum class CoinCategory(val label: String, val emoji: String, val color: Color) 
 data class CoinTransaction(
     val id: String = UUID.randomUUID().toString().uppercase(),
     var date: Double = AppleDate.now(),   // seconds since 2001, like iOS
-    var amount: Int,                      // + income, − spending
+    var amount: Long,                     // + income, − spending
     val category: CoinCategory,
     val note: String,
 )

@@ -18,6 +18,9 @@ android {
         targetSdk = 34
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
+        // Firebase Realtime Database URL for live sync (GitHub secret SYNC_DB_URL; can also be typed in Settings › Sync)
+        val syncUrl = (System.getenv("SYNC_DB_URL") ?: "").trim().replace("\"", "")
+        buildConfigField("String", "SYNC_DB_URL", "\"$syncUrl\"")
     }
 
     signingConfigs {
