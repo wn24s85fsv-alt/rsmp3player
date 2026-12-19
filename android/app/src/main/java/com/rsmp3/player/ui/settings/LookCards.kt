@@ -70,7 +70,7 @@ fun ThemesCard() {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                     .background(if (selected) Color(0x1AFFFFFF) else Color.Transparent)
-                    .plop { ThemeStore.setTheme(theme) }.padding(horizontal = 12.dp, vertical = 12.dp),
+                    .plop { ThemeStore.chooseTheme(theme) }.padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(theme.title, color = Palette.text, fontSize = 17.sp, modifier = Modifier.weight(1f))
@@ -93,7 +93,7 @@ private fun GlassColorPicker() {
 
     SectionLabel("Glass color")
     ToggleRow("Color from cover", "The glass takes the color of the song that's playing.", ThemeStore.autoGlass) {
-        ThemeStore.setAutoGlass(it)
+        ThemeStore.useCoverColor(it)
     }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -146,7 +146,7 @@ private fun BackgroundImagePicker() {
 
 @Composable
 fun VinylCard() {
-    ToggleRow("On", null, ThemeStore.vinyl) { ThemeStore.setVinyl(it) }
+    ToggleRow("On", null, ThemeStore.vinyl) { ThemeStore.useVinyl(it) }
     Text("In the player, the cover becomes a record that spins while the music plays and stops when you pause.",
         color = Palette.secondary, fontSize = 14.sp)
 }

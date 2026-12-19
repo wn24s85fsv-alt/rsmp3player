@@ -84,7 +84,7 @@ object ThemeStore {
 
     val gamesTitleColor: Color get() = colorFromHex(gamesTitleHex) ?: Color.White
 
-    fun setTheme(value: AppTheme) {
+    fun chooseTheme(value: AppTheme) {
         theme = value
         prefs.edit().putString("theme", value.name).apply()
     }
@@ -93,7 +93,7 @@ object ThemeStore {
     fun pickGlassTint(hex: String?) {
         glassTintHex = hex
         prefs.edit().putString("glassTint", hex).apply()
-        if (autoGlass) setAutoGlass(false)
+        if (autoGlass) useCoverColor(false)
     }
 
     /** Accepts "CF6B55", "#cf6b55" or "F65". Returns false if it isn't a hex colour. */
@@ -103,7 +103,7 @@ object ThemeStore {
         return true
     }
 
-    fun setAutoGlass(on: Boolean) {
+    fun useCoverColor(on: Boolean) {
         autoGlass = on
         prefs.edit().putBoolean("glassAuto", on).apply()
         if (on) updateCoverTint(lastCover, force = true)
@@ -116,7 +116,7 @@ object ThemeStore {
         return true
     }
 
-    fun setVinyl(on: Boolean) {
+    fun useVinyl(on: Boolean) {
         vinyl = on
         prefs.edit().putBoolean("vinyl", on).apply()
     }
@@ -134,7 +134,7 @@ object ThemeStore {
             }
             if (image != null) {
                 backgroundImage = image
-                setTheme(AppTheme.IMAGE)
+                chooseTheme(AppTheme.IMAGE)
             }
         }
     }
