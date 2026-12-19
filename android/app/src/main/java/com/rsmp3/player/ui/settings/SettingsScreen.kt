@@ -68,7 +68,10 @@ object SettingsCards {
     val list: List<SettingsCard> = listOf(
         SettingsCard("updates", "⬇️", "Updates") { UpdatesCard() },
         SettingsCard("sync", "🔄", "Sync") { SyncCard() },
+        SettingsCard("themes", "🎨", "Themes") { ThemesCard() },
         SettingsCard("library", "📁", "Music folder") { LibraryCard() },
+        SettingsCard("vinyl", "💿", "Vinyl mode") { VinylCard() },
+        SettingsCard("gamesTitles", "🔤", "Games titles") { GamesTitlesCard() },
     )
 }
 

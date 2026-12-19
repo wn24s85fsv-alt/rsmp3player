@@ -1,7 +1,6 @@
 package com.rsmp3.player.ui
 
 import android.net.Uri
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,7 +26,9 @@ import com.rsmp3.player.ui.home.PlaylistScreen
 import com.rsmp3.player.ui.player.MiniPlayer
 import com.rsmp3.player.ui.player.PlayerScreen
 import com.rsmp3.player.ui.settings.SettingsScreen
-import com.rsmp3.player.ui.theme.Palette
+import com.rsmp3.player.ui.player.cover
+import com.rsmp3.player.ui.theme.ThemeBackground
+import com.rsmp3.player.ui.theme.ThemeStore
 import com.rsmp3.player.ui.theme.RSTheme
 
 /** Every screen of the app. Add a route here for a new top-level screen. */
@@ -53,13 +54,17 @@ fun AppRoot() {
         val route = nav.currentBackStackEntryAsState().value?.destination?.route
         // the mini player shows on the music screens, not over games or the full player
         val showMini = now.key != null && (route == Routes.HOME || route == Routes.PLAYLIST)
-        Box(Modifier.fillMaxSize().background(Palette.background).safeDrawingPadding()) {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) { AppNav(nav) }
-                if (showMini) MiniPlayer(onOpen = { nav.navigate(Routes.PLAYER) })
+        LaunchedEffect(now.artworkData, now.artworkUri, ThemeStore.autoGlass) { ThemeStore.updateCoverTint(now.cover()) }
+        Box(Modifier.fillMaxSize()) {
+            ThemeBackground(now.cover())
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) { AppNav(nav) }
+                    if (showMini) MiniPlayer(onOpen = { nav.navigate(Routes.PLAYER) })
+                }
+                EconomyOverlay()
+                UpdateBanner()
             }
-            EconomyOverlay()
-            UpdateBanner()
         }
     }
 }

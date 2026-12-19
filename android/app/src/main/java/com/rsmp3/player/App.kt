@@ -11,6 +11,7 @@ import com.rsmp3.player.feature.stats.Stats
 import com.rsmp3.player.feature.duel.DuelStore
 import com.rsmp3.player.feature.selfbet.SelfBetStore
 import com.rsmp3.player.library.Library
+import com.rsmp3.player.ui.theme.ThemeStore
 
 class App : Application() {
     override fun onCreate() {
@@ -22,6 +23,7 @@ class App : Application() {
         PetStore.init()
         Stats.init()
         Library.init(this)
+        ThemeStore.init(this)
         DuelStore.init()
         SelfBetStore.init()
         CloudSync.init()

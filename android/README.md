@@ -64,3 +64,10 @@ uninstalling the app first.
 - Casino: Plinko (`games/casino/Plinko.kt`, with `BetChips`).
 - Apps row: Duel vs Knoblauch Kevin (`feature/duel/`, `duel.json`) and Bet on me
   (`feature/selfbet/`, `selfbets.json`, keeps its own daily tally from economy events).
+
+## Look settings (themes)
+`ui/theme/ThemeStore.kt` (iOS: `ThemeStore` in Theme.swift) holds the look, saved in SharedPreferences
+`look`: theme (OLED, Liquid Glass, Image), glass colour (presets, shop colours, rainbow slider, hex,
+"Color from cover"), background picture (`files/background.jpg`), games title colour and vinyl mode.
+`ui/theme/ThemeBackground.kt` draws the background behind every screen; `Palette.glass` follows the
+theme, so every `Modifier.glass()` card is tinted. Settings cards: `ui/settings/LookCards.kt`.
