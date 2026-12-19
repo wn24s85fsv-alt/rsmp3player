@@ -22,7 +22,11 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** iOS: `AppTheme`. */
-enum class AppTheme(val title: String) { OLED("OLED"), LIQUID_GLASS("Liquid Glass"), IMAGE("Image") }
+enum class AppTheme(val title: String) {
+    OLED("OLED"), LIQUID_GLASS("Liquid Glass"), IMAGE("Image"),
+    /** Quest only: no background at all, so the room (passthrough) shows around the buttons and covers. */
+    SEE_THROUGH("See-through"),
+}
 
 /**
  * The look of the app (iOS: `ThemeStore` in Theme.swift plus the "Games titles" and "Vinyl mode"

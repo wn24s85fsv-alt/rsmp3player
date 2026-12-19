@@ -1,6 +1,8 @@
 <resources>
     <style name="Theme.RSMP3" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#FF000000</item>
+        <!-- lets the See-through theme clear the window so the room shows (MainActivity.useSeeThroughWindow) -->
+        <item name="android:windowIsTranslucent">true</item>
         <item name="android:statusBarColor">#FF000000</item>
         <item name="android:navigationBarColor">#FF000000</item>
     </style>

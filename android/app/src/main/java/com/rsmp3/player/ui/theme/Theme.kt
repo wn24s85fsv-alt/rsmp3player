@@ -17,6 +17,8 @@ object Palette {
     val glass: Color
         get() = when (ThemeStore.theme) {
             AppTheme.OLED -> Color(0x1FFFFFFF)
+            // a light smoky glass, so text stays readable in front of a bright room
+            AppTheme.SEE_THROUGH -> Color(0x4D000000)
             else -> ThemeStore.surfaceTint?.copy(alpha = 0.32f) ?: Color(0x29FFFFFF)
         }
     val glassBorder: Color
