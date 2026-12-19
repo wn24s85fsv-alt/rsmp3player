@@ -71,3 +71,12 @@ uninstalling the app first.
 "Color from cover"), background picture (`files/background.jpg`), games title colour and vinyl mode.
 `ui/theme/ThemeBackground.kt` draws the background behind every screen; `Palette.glass` follows the
 theme, so every `Modifier.glass()` card is tinted. Settings cards: `ui/settings/LookCards.kt`.
+
+## See-through theme and mixed-reality mode
+- **See-through** (Settings › Themes): `ThemeBackground` draws nothing and `MainActivity.useSeeThroughWindow`
+  clears the window (the activity theme is translucent). Whether Horizon OS shows the room behind a normal
+  2D window is up to the system.
+- **Mixed reality** (Settings › Themes › Open in my room): `mr/MixedRealityActivity.kt`, an immersive
+  Meta Spatial SDK activity (`com.oculus.intent.category.VR`) with passthrough on. It shows `PlayerScreen`
+  on one transparent, grabbable panel placed in front of you. The back arrow returns to the 2D window
+  through the Quest home (`extra_launch_in_home_pending_intent`).

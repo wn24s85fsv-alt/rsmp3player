@@ -50,6 +50,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    packaging { resources.excludes.add("META-INF/LICENSE") }
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -85,4 +86,11 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Meta Spatial SDK: mixed-reality mode (mr/MixedRealityActivity.kt)
+    val spatial = "0.15.0"
+    implementation("com.meta.spatial:meta-spatial-sdk:$spatial")
+    implementation("com.meta.spatial:meta-spatial-sdk-toolkit:$spatial")
+    implementation("com.meta.spatial:meta-spatial-sdk-vr:$spatial")
+    implementation("com.meta.spatial:meta-spatial-sdk-compose:$spatial")
 }

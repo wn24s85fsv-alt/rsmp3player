@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the floating player in mixed-reality mode (mr/MixedRealityActivity.kt) -->
+    <item type="id" name="mr_player_panel" />
+</resources>

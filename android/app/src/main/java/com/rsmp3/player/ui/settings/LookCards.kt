@@ -1,5 +1,6 @@
 package com.rsmp3.player.ui.settings
 
+import android.app.Activity
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +54,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rsmp3.player.mr.MixedRealityActivity
 import com.rsmp3.player.ui.components.plop
 import com.rsmp3.player.ui.components.rememberEconomy
 import com.rsmp3.player.ui.theme.AppTheme
@@ -88,6 +91,20 @@ fun ThemesCard() {
             color = Palette.secondary, fontSize = 14.sp,
         )
     }
+    MixedRealityRow()
+}
+
+/** Opens the player floating in your room (mr/MixedRealityActivity.kt). */
+@Composable
+private fun MixedRealityRow() {
+    val activity = LocalContext.current as? Activity ?: return
+    SectionLabel("Mixed reality")
+    Text(
+        "The player floats in your room with nothing around it. Other Quest windows hide while it's on; " +
+            "the back arrow brings the normal window back.",
+        color = Palette.secondary, fontSize = 14.sp,
+    )
+    SettingsButton("Open in my room") { MixedRealityActivity.open(activity) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
