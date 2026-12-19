@@ -82,6 +82,11 @@ fun ThemesCard() {
         AppTheme.OLED -> Text("Pure black, made for dark rooms.", color = Palette.secondary, fontSize = 14.sp)
         AppTheme.LIQUID_GLASS -> GlassColorPicker()
         AppTheme.IMAGE -> BackgroundImagePicker()
+        AppTheme.SEE_THROUGH -> Text(
+            "No background: only covers, text and buttons show, and you see your room around them. " +
+                "Turn on passthrough in the Quest home for it.",
+            color = Palette.secondary, fontSize = 14.sp,
+        )
     }
 }
 

@@ -23,9 +23,11 @@ import coil.compose.AsyncImage
 /** Full-screen background for the current theme (iOS: `ThemeBackground`). [artwork] = playing song's cover. */
 @Composable
 fun ThemeBackground(artwork: Any?) {
+    // See-through draws nothing, so the window stays empty and the room shows through it
+    if (ThemeStore.theme == AppTheme.SEE_THROUGH) return
     Box(Modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
         when (ThemeStore.theme) {
-            AppTheme.OLED -> Unit
+            AppTheme.OLED, AppTheme.SEE_THROUGH -> Unit
             AppTheme.LIQUID_GLASS -> {
                 val tint = ThemeStore.glassTint
                 val hasArt = artwork != null && !(artwork is ByteArray && artwork.isEmpty())
