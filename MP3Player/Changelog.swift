@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "8.1.1", date: "Dec 21, 2026",
+            new: [],
+            fixed: ["Pausing with the AirPods stem and pressing again now resumes the music. The app used to keep its audio running silently while paused, so the AirPods thought it was still playing and sent \"pause\" again"]),
         ChangelogEntry(version: "8.1", date: "Dec 15, 2026",
             new: ["5 new VIP tiers after Diamond: Ruby, Emerald, Black card, Royal döner and ♿ Legend (1 billion bet, 25 % cashback, 10 million daily gift)",
                   "6 more properties after Planet Döner: Döner Sun, Döner Galaxy, Black hole, Döner time machine, Döner multiverse and The first spit (level 50)"],

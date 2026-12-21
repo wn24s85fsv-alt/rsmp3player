@@ -429,7 +429,8 @@ final class Player: NSObject, ObservableObject {
         pauseVolume = 1
         generation += 1
         decks.forEach { $0.stop() }
-        if !engine.isRunning { try? engine.start() }
+        if playing, !engine.isRunning { try? engine.start() }
+        if !playing, engine.isRunning { engine.pause() }
         deckFade[active] = 1
         applyDeckVolumes()
         schedule(active, from: AVAudioFramePosition(max(0, time) * sampleRate))
@@ -796,14 +797,21 @@ final class Player: NSObject, ObservableObject {
                     await self.rampPause(to: 0, over: 0.35)
                     guard !Task.isCancelled, !self.isPlaying else { return }
                     self.decks.forEach { $0.pause() }
+                    self.engine.pause()
                 }
             } else {
                 decks.forEach { $0.pause() }
+                // Stop the engine too: while it runs (even silent) iOS tells the AirPods
+                // we're still playing, so the next stem press sends "pause" again, not "play".
+                engine.pause()
             }
         } else {
             if let end = sleepEnd, end <= Date() { sleepEnd = nil }
             if sleepEnd == nil { sleepVolume = 1 }
-            if !engine.isRunning { try? engine.start() }
+            if !engine.isRunning {
+                try? AVAudioSession.sharedInstance().setActive(true)
+                try? engine.start()
+            }
             if fadeOn && pauseVolume >= 0.99 { pauseVolume = 0 }
             if !fadeOn { pauseVolume = 1 }
             node.play()
