@@ -395,52 +395,18 @@ struct PlaylistView: View {
                             .padding(.top, 20)
                     }
                     ForEach(Array(live.tracks.enumerated()), id: \.element) { index, track in
-                        Button {
-                            player.play(track, in: live)
-                            onPlay()
-                        } label: {
-                            HStack(spacing: 14) {
-                                Text("\(index + 1)")
-                                    .font(.footnote.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 26, alignment: .trailing)
-                                Text(track.title)
-                                    .lineLimit(1)
-                                    .fontWeight(track == player.current ? .semibold : .regular)
-                                Spacer()
-                                if player.isFavourite(track) {
-                                    Image(systemName: "heart.fill")
-                                        .font(.caption)
-                                        .foregroundStyle(.red)
-                                }
-                                if track == player.current {
-                                    Image(systemName: player.isPlaying ? "speaker.wave.2.fill" : "speaker.fill")
-                                        .font(.footnote)
-                                }
-                            }
-                            .padding(.vertical, 13)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button {
-                                player.toggleFavourite(track)
-                            } label: {
-                                Label(player.isFavourite(track) ? "Remove from favourites" : "Add to favourites",
-                                      systemImage: player.isFavourite(track) ? "heart.slash" : "heart")
-                            }
-                            Button {
-                                let info = SearchIndex.shared.info[track.url]
-                                var entry = DiaryEntry()
-                                entry.title = "About " + ((info?.title?.isEmpty == false ? info?.title : nil) ?? track.title)
-                                entry.songs = [PinnedSong(id: player.statsKey(track),
-                                                          title: (info?.title?.isEmpty == false ? info?.title : nil) ?? track.title,
-                                                          artist: info?.artist, playlist: live.name)]
-                                diaryDraft = entry
-                            } label: {
-                                Label("Write about this song", systemImage: "book.closed")
-                            }
-                        }
+                        TrackRow(number: index + 1,
+                                 track: track,
+                                 isFavourite: player.isFavourite(track),
+                                 isCurrent: track == player.current,
+                                 isPlaying: track == player.current && player.isPlaying,
+                                 onPlay: {
+                                     player.play(track, in: live)
+                                     onPlay()
+                                 },
+                                 onFavourite: { player.setFavourite(track, $0) },
+                                 onDiary: { writeAbout(track) })
+                            .equatable()
                         Divider().opacity(0.4)
                     }
                 }
@@ -456,6 +422,71 @@ struct PlaylistView: View {
         .background(ThemeBackground())
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
+    }
+
+    private func writeAbout(_ track: Track) {
+        let info = SearchIndex.shared.info[track.url]
+        let title = (info?.title?.isEmpty == false ? info?.title : nil) ?? track.title
+        var entry = DiaryEntry()
+        entry.title = "About " + title
+        entry.songs = [PinnedSong(id: player.statsKey(track), title: title,
+                                  artist: info?.artist, playlist: live.name)]
+        diaryDraft = entry
+    }
+}
+
+/// One song in a playlist. It must not observe the player: the player publishes the playback time
+/// 4 times a second, and redrawing the row rebuilds its open hold menu, which flickers and loses taps.
+/// `.equatable()` keeps the row (and its menu) untouched until something it shows really changes.
+private struct TrackRow: View, Equatable {
+    let number: Int
+    let track: Track
+    let isFavourite: Bool
+    let isCurrent: Bool
+    let isPlaying: Bool
+    let onPlay: () -> Void
+    let onFavourite: (Bool) -> Void
+    let onDiary: () -> Void
+
+    nonisolated static func == (a: TrackRow, b: TrackRow) -> Bool {
+        a.number == b.number && a.track == b.track && a.isFavourite == b.isFavourite
+            && a.isCurrent == b.isCurrent && a.isPlaying == b.isPlaying
+    }
+
+    var body: some View {
+        Button(action: onPlay) {
+            HStack(spacing: 14) {
+                Text("\(number)")
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 26, alignment: .trailing)
+                Text(track.title)
+                    .lineLimit(1)
+                    .fontWeight(isCurrent ? .semibold : .regular)
+                Spacer()
+                if isFavourite {
+                    Image(systemName: "heart.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                if isCurrent {
+                    Image(systemName: isPlaying ? "speaker.wave.2.fill" : "speaker.fill")
+                        .font(.footnote)
+                }
+            }
+            .padding(.vertical, 13)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button { onFavourite(!isFavourite) } label: {
+                Label(isFavourite ? "Remove from favourites" : "Add to favourites",
+                      systemImage: isFavourite ? "heart.slash" : "heart")
+            }
+            Button(action: onDiary) {
+                Label("Write about this song", systemImage: "book.closed")
+            }
+        }
     }
 }
 
