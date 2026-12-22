@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "8.1.2", date: "Dec 22, 2026",
+            new: [],
+            fixed: ["Adding or removing a favourite in a playlist works while music is playing. Before, the hold menu flickered and could ignore your tap"]),
         ChangelogEntry(version: "8.1", date: "Dec 15, 2026",
             new: ["5 new VIP tiers after Diamond: Ruby, Emerald, Black card, Royal döner and ♿ Legend (1 billion bet, 25 % cashback, 10 million daily gift)",
                   "6 more properties after Planet Döner: Döner Sun, Döner Galaxy, Black hole, Döner time machine, Döner multiverse and The first spit (level 50)"],
