@@ -14,6 +14,8 @@ struct FormatterView: View {
     let onBack: () -> Void
 
     @State private var files: [FormatterFile] = []
+    /// Extensions of files in RSFormat that can't be edited (e.g. "m4a"), so the screen can say why they're missing.
+    @State private var skipped: [String] = []
     @State private var index = 0
     @State private var tags = SongTags()
     @State private var original = SongTags()
@@ -26,6 +28,8 @@ struct FormatterView: View {
     @State private var confirmAll = false
     @State private var saving = false
     @FocusState private var focused: Field?
+
+    @Environment(\.scenePhase) private var scenePhase
 
     enum Field { case title, artist, album }
 
@@ -48,6 +52,12 @@ struct FormatterView: View {
                         Spacer().frame(height: 50)
                         cover
                         fileSwitcher
+                        if let skippedText {
+                            Text(skippedText)
+                                .font(.caption)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.secondary)
+                        }
                         VStack(spacing: 10) {
                             field("Title", text: $tags.title, field: .title)
                             field("Artist", text: $tags.artist, field: .artist)
@@ -91,7 +101,11 @@ struct FormatterView: View {
             if !files.isEmpty { saveBar }
         }
         .onAppear(perform: loadFiles)
-        .onChange(of: index) { _, _ in loadTags() }
+        .onChange(of: current?.id) { _, _ in loadTags() }
+        // Songs are usually added in the Files app while this screen is still open
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { loadFiles() }
+        }
         .confirmationDialog("Cover art", isPresented: $showCoverOptions, titleVisibility: .visible) {
             Button("Choose from Photos") { showPhotos = true }
             Button("Choose from Files") {
@@ -128,16 +142,29 @@ struct FormatterView: View {
 
     // MARK: Pieces
 
+    private var skippedText: String? {
+        guard !skipped.isEmpty else { return nil }
+        let kinds = Set(skipped).sorted().map { $0.isEmpty ? "no file ending" : $0.uppercased() }.joined(separator: ", ")
+        let count = skipped.count == 1 ? "1 file" : "\(skipped.count) files"
+        return "\(count) skipped (\(kinds)). Only MP3 and FLAC can be edited."
+    }
+
     private var emptyState: some View {
         VStack(spacing: 14) {
             Image(systemName: "folder.badge.plus")
                 .font(.system(size: 44, weight: .light))
             Text("No files to format")
                 .font(.system(size: 24, weight: .light, design: .serif)).italic()
-            Text("Put MP3 or FLAC files into\nFiles › On My iPhone › RSMP3 › RSFormat")
+            Text("Put MP3 or FLAC files (or a folder of them) into\nFiles › On My iPhone › RSMP3 › RSFormat")
                 .font(.footnote)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
+            if let skippedText {
+                Text(skippedText)
+                    .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.orange)
+            }
             Button("Refresh", action: loadFiles)
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 22)
@@ -300,14 +327,24 @@ struct FormatterView: View {
 
     private func loadFiles() {
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        let urls = (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil,
-                                                                  options: [.skipsHiddenFiles])) ?? []
+        // Also looks inside folders, so a whole album folder can be dropped in
+        let walker = FileManager.default.enumerator(at: Self.folder, includingPropertiesForKeys: [.isDirectoryKey],
+                                                    options: [.skipsHiddenFiles])
+        let urls = (walker?.allObjects as? [URL] ?? []).filter {
+            (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true
+        }
+        let editable: Set<String> = ["mp3", "flac"]
+        let open = current?.url
         files = urls
-            .filter { ["mp3", "flac"].contains($0.pathExtension.lowercased()) }
-            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            .filter { editable.contains($0.pathExtension.lowercased()) }
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
             .map(FormatterFile.init)
-        index = min(index, max(0, files.count - 1))
-        loadTags()
+        skipped = urls
+            .filter { !Player.isImage($0) }
+            .map { $0.pathExtension.lowercased() }
+            .filter { !editable.contains($0) && !Lyrics.fileExtensions.contains($0) }
+        // Stay on the same song when the list changes, so typed text isn't lost (tags load when the song changes)
+        index = files.firstIndex { $0.url == open } ?? min(index, max(0, files.count - 1))
     }
 
     private func loadTags() {
