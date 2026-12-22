@@ -14,7 +14,7 @@ struct FormatterView: View {
     let onBack: () -> Void
 
     @State private var files: [FormatterFile] = []
-    /// Extensions of files in RSFormat that can't be edited (e.g. "m4a"), so the screen can say why they're missing.
+    /// Types of files in RSFormat that can't be edited (e.g. "M4A"), so the screen can say why they're missing.
     @State private var skipped: [String] = []
     @State private var index = 0
     @State private var tags = SongTags()
@@ -144,7 +144,7 @@ struct FormatterView: View {
 
     private var skippedText: String? {
         guard !skipped.isEmpty else { return nil }
-        let kinds = Set(skipped).sorted().map { $0.isEmpty ? "no file ending" : $0.uppercased() }.joined(separator: ", ")
+        let kinds = Set(skipped).sorted().joined(separator: ", ")
         let count = skipped.count == 1 ? "1 file" : "\(skipped.count) files"
         return "\(count) skipped (\(kinds)). Only MP3 and FLAC can be edited."
     }
@@ -305,7 +305,7 @@ struct FormatterView: View {
                     showFileList = false
                 } label: {
                     HStack {
-                        Image(systemName: file.url.pathExtension.lowercased() == "flac" ? "waveform" : "music.note")
+                        Image(systemName: TagEditor.identify(file.url).kind == .flac ? "waveform" : "music.note")
                             .foregroundStyle(.secondary)
                         Text(file.name).lineLimit(1)
                         Spacer()
@@ -333,16 +333,15 @@ struct FormatterView: View {
         let urls = (walker?.allObjects as? [URL] ?? []).filter {
             (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true
         }
-        let editable: Set<String> = ["mp3", "flac"]
         let open = current?.url
-        files = urls
-            .filter { editable.contains($0.pathExtension.lowercased()) }
-            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-            .map(FormatterFile.init)
-        skipped = urls
-            .filter { !Player.isImage($0) }
-            .map { $0.pathExtension.lowercased() }
-            .filter { !editable.contains($0) && !Lyrics.fileExtensions.contains($0) }
+        var found: [FormatterFile] = []
+        var others: [String] = []
+        for url in urls where !Player.isImage(url) && !Lyrics.fileExtensions.contains(url.pathExtension.lowercased()) {
+            let type = TagEditor.identify(url)
+            if type.kind != nil { found.append(FormatterFile(url: url)) } else { others.append(type.label) }
+        }
+        files = found.sorted { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }
+        skipped = others
         // Stay on the same song when the list changes, so typed text isn't lost (tags load when the song changes)
         index = files.firstIndex { $0.url == open } ?? min(index, max(0, files.count - 1))
     }
@@ -351,12 +350,12 @@ struct FormatterView: View {
         guard let current else { return }
         do {
             var read = try TagEditor.read(current.url)
-            if read.title.isEmpty { read.title = current.url.deletingPathExtension().lastPathComponent }
+            if read.title.isEmpty { read.title = TagEditor.baseName(current.url) }
             tags = read
             original = read
             loadError = nil
         } catch {
-            tags = SongTags(title: current.url.deletingPathExtension().lastPathComponent)
+            tags = SongTags(title: TagEditor.baseName(current.url))
             original = tags
             loadError = error.localizedDescription
         }
@@ -387,7 +386,7 @@ struct FormatterView: View {
         focused = nil
         saving = true
         do {
-            try TagEditor.write(clean(tags), to: current.url)
+            files[index] = FormatterFile(url: try TagEditor.write(clean(tags), to: current.url))
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             show("Saved ✓")
             if index < files.count - 1 { move(1) } else { loadTags() }
@@ -416,7 +415,7 @@ struct FormatterView: View {
                 fileTags.artist = shared.artist
                 fileTags.album = shared.album
             }
-            do { try TagEditor.write(fileTags, to: file.url) } catch { failed += 1 }
+            do { files[i] = FormatterFile(url: try TagEditor.write(fileTags, to: file.url)) } catch { failed += 1 }
         }
         UINotificationFeedbackGenerator().notificationOccurred(failed == 0 ? .success : .warning)
         show(failed == 0 ? "Artist & album saved to all \(files.count) songs ✓" : "Saved, but \(failed) couldn't be changed")
