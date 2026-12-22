@@ -314,9 +314,11 @@ final class Player: NSObject, ObservableObject {
 
     func isFavourite(_ track: Track) -> Bool { favourites.contains(statsKey(track)) }
 
-    func toggleFavourite(_ track: Track) {
+    func toggleFavourite(_ track: Track) { setFavourite(track, !isFavourite(track)) }
+
+    func setFavourite(_ track: Track, _ on: Bool) {
         let key = statsKey(track)
-        if favourites.contains(key) { favourites.remove(key) } else { favourites.insert(key) }
+        if on { favourites.insert(key) } else { favourites.remove(key) }
         UserDefaults.standard.set(Array(favourites), forKey: "favourites")
     }
 
