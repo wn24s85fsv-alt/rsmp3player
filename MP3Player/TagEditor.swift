@@ -23,26 +23,64 @@ enum TagError: LocalizedError {
 /// Reads and writes ID3v2 (MP3) and Vorbis comments + PICTURE (FLAC).
 /// Everything else in the file (audio and other tags) stays untouched.
 enum TagEditor {
+    enum Kind: String { case mp3, flac }
+
+    /// What a file really is, judged by its first bytes. Downloads often have no ".mp3" ending or a wrong one.
+    /// `kind` is nil for files that can't be edited; `label` names the type for the screen.
+    static func identify(_ url: URL) -> (kind: Kind?, label: String) {
+        let ending = url.pathExtension.lowercased()
+        var head: [UInt8] = []
+        if let handle = try? FileHandle(forReadingFrom: url) {
+            head = [UInt8]((try? handle.read(upToCount: 12)) ?? Data())
+            try? handle.close()
+        }
+        func has(_ text: String, at offset: Int = 0) -> Bool {
+            let bytes = Array(text.utf8)
+            return head.count >= offset + bytes.count && Array(head[offset..<(offset + bytes.count)]) == bytes
+        }
+        if has("fLaC") { return (.flac, "FLAC") }
+        if has("ID3") { return ending == "flac" ? (.flac, "FLAC") : (.mp3, "MP3") }
+        if has("ftyp", at: 4) { return (nil, ending == "mp4" ? "MP4" : "M4A") }
+        if has("RIFF") { return (nil, "WAV") }
+        if has("OggS") { return (nil, "OGG") }
+        if head.starts(with: [0x1A, 0x45, 0xDF, 0xA3]) { return (nil, "WEBM") }
+        // MPEG audio frame: sync bits, a valid version, Layer III, valid bitrate and sample rate
+        if head.count >= 3, head[0] == 0xFF, head[1] & 0xE0 == 0xE0, head[1] & 0x18 != 0x08,
+           head[1] & 0x06 == 0x02, head[2] & 0xF0 != 0xF0, head[2] & 0x0C != 0x0C { return (.mp3, "MP3") }
+        if let kind = Kind(rawValue: ending) { return (kind, ending.uppercased()) }
+        let plainEnding = (1...5).contains(ending.count) && ending.allSatisfy { $0.isLetter || $0.isNumber }
+        return (nil, plainEnding ? ending.uppercased() : "unknown type")
+    }
+
+    /// File name without ".mp3" / ".flac". Other dots ("Mr. Brightside") are part of the name.
+    static func baseName(_ url: URL) -> String {
+        Kind(rawValue: url.pathExtension.lowercased()) == nil
+            ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent
+    }
+
     static func read(_ url: URL) throws -> SongTags {
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
-        switch url.pathExtension.lowercased() {
-        case "mp3": return ID3.read(data)
-        case "flac": return try FLAC.read(data)
-        default: throw TagError.unsupported
+        switch identify(url).kind {
+        case .mp3: return ID3.read(data)
+        case .flac: return try FLAC.read(data)
+        case nil: throw TagError.unsupported
         }
     }
 
     /// Writes to a copy next to the file, then swaps it in, so a failed save never damages the song.
-    static func write(_ tags: SongTags, to url: URL) throws {
+    /// A song without a ".mp3" / ".flac" ending gets one, because playlists only show files that have it.
+    /// Returns where the song is now.
+    @discardableResult
+    static func write(_ tags: SongTags, to url: URL) throws -> URL {
+        guard let kind = identify(url).kind else { throw TagError.unsupported }
         let data = try Data(contentsOf: url)
         let output: Data
-        switch url.pathExtension.lowercased() {
-        case "mp3": output = try ID3.write(tags, into: data)
-        case "flac": output = try FLAC.write(tags, into: data)
-        default: throw TagError.unsupported
+        switch kind {
+        case .mp3: output = try ID3.write(tags, into: data)
+        case .flac: output = try FLAC.write(tags, into: data)
         }
         let temp = url.deletingLastPathComponent()
-            .appendingPathComponent(".rsformat-\(UUID().uuidString).\(url.pathExtension)")
+            .appendingPathComponent(".rsformat-\(UUID().uuidString).\(kind.rawValue)")
         do {
             try output.write(to: temp)
             _ = try FileManager.default.replaceItemAt(url, withItemAt: temp)
@@ -50,6 +88,10 @@ enum TagEditor {
             try? FileManager.default.removeItem(at: temp)
             throw TagError.writeFailed
         }
+        guard Kind(rawValue: url.pathExtension.lowercased()) == nil else { return url }
+        let named = url.appendingPathExtension(kind.rawValue)
+        // Fails if that name is taken; the tags are saved either way, so the song just keeps its old name
+        do { try FileManager.default.moveItem(at: url, to: named); return named } catch { return url }
     }
 
     /// Makes a cover small enough for tags (max 1000 px, JPEG).

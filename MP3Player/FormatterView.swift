@@ -14,6 +14,8 @@ struct FormatterView: View {
     let onBack: () -> Void
 
     @State private var files: [FormatterFile] = []
+    /// Types of files in RSFormat that can't be edited (e.g. "M4A"), so the screen can say why they're missing.
+    @State private var skipped: [String] = []
     @State private var index = 0
     @State private var tags = SongTags()
     @State private var original = SongTags()
@@ -26,6 +28,8 @@ struct FormatterView: View {
     @State private var confirmAll = false
     @State private var saving = false
     @FocusState private var focused: Field?
+
+    @Environment(\.scenePhase) private var scenePhase
 
     enum Field { case title, artist, album }
 
@@ -48,6 +52,12 @@ struct FormatterView: View {
                         Spacer().frame(height: 50)
                         cover
                         fileSwitcher
+                        if let skippedText {
+                            Text(skippedText)
+                                .font(.caption)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.secondary)
+                        }
                         VStack(spacing: 10) {
                             field("Title", text: $tags.title, field: .title)
                             field("Artist", text: $tags.artist, field: .artist)
@@ -91,7 +101,11 @@ struct FormatterView: View {
             if !files.isEmpty { saveBar }
         }
         .onAppear(perform: loadFiles)
-        .onChange(of: index) { _, _ in loadTags() }
+        .onChange(of: current?.id) { _, _ in loadTags() }
+        // Songs are usually added in the Files app while this screen is still open
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { loadFiles() }
+        }
         .confirmationDialog("Cover art", isPresented: $showCoverOptions, titleVisibility: .visible) {
             Button("Choose from Photos") { showPhotos = true }
             Button("Choose from Files") {
@@ -128,16 +142,29 @@ struct FormatterView: View {
 
     // MARK: Pieces
 
+    private var skippedText: String? {
+        guard !skipped.isEmpty else { return nil }
+        let kinds = Set(skipped).sorted().joined(separator: ", ")
+        let count = skipped.count == 1 ? "1 file" : "\(skipped.count) files"
+        return "\(count) skipped (\(kinds)). Only MP3 and FLAC can be edited."
+    }
+
     private var emptyState: some View {
         VStack(spacing: 14) {
             Image(systemName: "folder.badge.plus")
                 .font(.system(size: 44, weight: .light))
             Text("No files to format")
                 .font(.system(size: 24, weight: .light, design: .serif)).italic()
-            Text("Put MP3 or FLAC files into\nFiles › On My iPhone › RSMP3 › RSFormat")
+            Text("Put MP3 or FLAC files (or a folder of them) into\nFiles › On My iPhone › RSMP3 › RSFormat")
                 .font(.footnote)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
+            if let skippedText {
+                Text(skippedText)
+                    .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.orange)
+            }
             Button("Refresh", action: loadFiles)
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 22)
@@ -278,7 +305,7 @@ struct FormatterView: View {
                     showFileList = false
                 } label: {
                     HStack {
-                        Image(systemName: file.url.pathExtension.lowercased() == "flac" ? "waveform" : "music.note")
+                        Image(systemName: TagEditor.identify(file.url).kind == .flac ? "waveform" : "music.note")
                             .foregroundStyle(.secondary)
                         Text(file.name).lineLimit(1)
                         Spacer()
@@ -300,26 +327,35 @@ struct FormatterView: View {
 
     private func loadFiles() {
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        let urls = (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil,
-                                                                  options: [.skipsHiddenFiles])) ?? []
-        files = urls
-            .filter { ["mp3", "flac"].contains($0.pathExtension.lowercased()) }
-            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-            .map(FormatterFile.init)
-        index = min(index, max(0, files.count - 1))
-        loadTags()
+        // Also looks inside folders, so a whole album folder can be dropped in
+        let walker = FileManager.default.enumerator(at: Self.folder, includingPropertiesForKeys: [.isDirectoryKey],
+                                                    options: [.skipsHiddenFiles])
+        let urls = (walker?.allObjects as? [URL] ?? []).filter {
+            (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true
+        }
+        let open = current?.url
+        var found: [FormatterFile] = []
+        var others: [String] = []
+        for url in urls where !Player.isImage(url) && !Lyrics.fileExtensions.contains(url.pathExtension.lowercased()) {
+            let type = TagEditor.identify(url)
+            if type.kind != nil { found.append(FormatterFile(url: url)) } else { others.append(type.label) }
+        }
+        files = found.sorted { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }
+        skipped = others
+        // Stay on the same song when the list changes, so typed text isn't lost (tags load when the song changes)
+        index = files.firstIndex { $0.url == open } ?? min(index, max(0, files.count - 1))
     }
 
     private func loadTags() {
         guard let current else { return }
         do {
             var read = try TagEditor.read(current.url)
-            if read.title.isEmpty { read.title = current.url.deletingPathExtension().lastPathComponent }
+            if read.title.isEmpty { read.title = TagEditor.baseName(current.url) }
             tags = read
             original = read
             loadError = nil
         } catch {
-            tags = SongTags(title: current.url.deletingPathExtension().lastPathComponent)
+            tags = SongTags(title: TagEditor.baseName(current.url))
             original = tags
             loadError = error.localizedDescription
         }
@@ -350,7 +386,7 @@ struct FormatterView: View {
         focused = nil
         saving = true
         do {
-            try TagEditor.write(clean(tags), to: current.url)
+            files[index] = FormatterFile(url: try TagEditor.write(clean(tags), to: current.url))
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             show("Saved ✓")
             if index < files.count - 1 { move(1) } else { loadTags() }
@@ -379,7 +415,7 @@ struct FormatterView: View {
                 fileTags.artist = shared.artist
                 fileTags.album = shared.album
             }
-            do { try TagEditor.write(fileTags, to: file.url) } catch { failed += 1 }
+            do { files[i] = FormatterFile(url: try TagEditor.write(fileTags, to: file.url)) } catch { failed += 1 }
         }
         UINotificationFeedbackGenerator().notificationOccurred(failed == 0 ? .success : .warning)
         show(failed == 0 ? "Artist & album saved to all \(files.count) songs ✓" : "Saved, but \(failed) couldn't be changed")

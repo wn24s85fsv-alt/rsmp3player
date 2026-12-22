@@ -13,6 +13,12 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "8.1.3", date: "Dec 22, 2026",
+            new: [],
+            changed: ["Formatter: tells you when files are skipped because they aren't MP3 or FLAC"],
+            fixed: ["Formatter: MP3 and FLAC songs without .mp3 or .flac in their name now show up. Saving one adds the ending, so it also works in playlists",
+                    "Formatter: songs inside a folder in RSFormat now show up",
+                    "Formatter: songs you add in the Files app show up as soon as you come back, without pressing Refresh"]),
         ChangelogEntry(version: "8.1.2", date: "Dec 22, 2026",
             new: [],
             fixed: ["Adding or removing a favourite in a playlist works while music is playing. Before, the hold menu flickered and could ignore your tap"]),
