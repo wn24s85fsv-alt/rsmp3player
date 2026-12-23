@@ -13,6 +13,9 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "8.2.1", date: "Dec 23, 2026",
+            new: [],
+            fixed: ["The song position no longer jumps to the end when you lock the phone and open the app again"]),
         ChangelogEntry(version: "8.2", date: "Dec 23, 2026",
             new: ["Formatter: converts M4A songs to MP3. Tap Convert, and title, artist, album and cover come along. You choose if the M4A files are deleted or kept"]),
         ChangelogEntry(version: "8.1.3", date: "Dec 22, 2026",
