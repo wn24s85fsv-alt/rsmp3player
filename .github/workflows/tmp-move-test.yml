@@ -4,7 +4,7 @@ on:
     branches: [claude/project-thread-tt7nhe]
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +20,6 @@ jobs:
               catch { print(f, "ERR", error.localizedDescription) }
           }
           S
-          T=arm64-apple-ios17.0-macabi; SDK=$(xcrun --sdk macosx --show-sdk-path)
+          T=x86_64-apple-ios17.0-macabi; SDK=$(xcrun --sdk macosx --show-sdk-path)
           xcrun swiftc -swift-version 5 -target $T -sdk $SDK -Fsystem $SDK/System/iOSSupport/System/Library/Frameworks main.swift stub.swift MP3Player/TagEditor.swift -o conv
           ./conv; find t -type f | sort; echo "Gym/B is:"; cat t/Gym/B.mp3; echo ENDTEST
