@@ -78,6 +78,7 @@ CI details:
 - **SettingsView.swift:** dropdown cards in this order: Updates (+ update log), Sync, Themes, EQ, Crossfade, Slowed+reverb,
   Nightcore, Leveling, Sleep timer, Resume, Playback, 8D, Boost, Width, Vinyl, Vocals, Games titles, Formatter, MP4.
 - **FormatterView.swift** + **TagEditor.swift:** ID3/FLAC tag editor for files in `RSFormat`.
+  - **MP3Converter.swift** converts M4A files in `RSFormat` to MP3 (256 kbps) with LAME from `Vendor/lame`.
   - The purple "Artist & album to all songs" button copies only artist and album.
 - **CloudSync.swift:** live sync of the game save with the iPad and the Quest app (Firebase Realtime Database via
   REST + server-sent events, no SDK). Path `sync/<CODE>/<name>` holds `{json, at, by, xp}`; `json` is the store's
