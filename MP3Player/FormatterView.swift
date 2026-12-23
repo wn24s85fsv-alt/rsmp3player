@@ -12,6 +12,7 @@ struct FormatterFile: Identifiable, Equatable {
 /// Mp3tag-style editor for MP3 / FLAC files in "On My iPhone › RSMP3 › RSFormat".
 struct FormatterView: View {
     let onBack: () -> Void
+    @EnvironmentObject private var player: Player
 
     @State private var files: [FormatterFile] = []
     /// Types of files in RSFormat that can't be edited (e.g. "M4A"), so the screen can say why they're missing.
@@ -21,8 +22,8 @@ struct FormatterView: View {
     @State private var confirmConvert = false
     /// "Converting 2 of 11…" while it runs, nil otherwise.
     @State private var convertProgress: String?
-    /// Why some songs weren't converted.
-    @State private var convertProblem: String?
+    /// Why some songs weren't converted or moved.
+    @State private var problem: String?
     @State private var index = 0
     @State private var tags = SongTags()
     @State private var original = SongTags()
@@ -34,6 +35,10 @@ struct FormatterView: View {
     @State private var showPhotos = false
     @State private var photoItem: PhotosPickerItem?
     @State private var showFileList = false
+    /// Songs saved here since they arrived in RSFormat, as paths inside it. "Add to playlist" moves exactly these.
+    /// Kept between launches, so you can edit today and add them tomorrow.
+    @State private var edited = Set(UserDefaults.standard.stringArray(forKey: "formatter.edited") ?? [])
+    @State private var showPlaylists = false
     @State private var confirmAll = false
     @State private var saving = false
     @FocusState private var focused: Field?
@@ -45,6 +50,17 @@ struct FormatterView: View {
     static var folder: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("RSFormat", isDirectory: true)
+    }
+
+    /// M4A files that were kept after converting and whose MP3 is in a playlist now. The formatter ignores them.
+    static var originalsFolder: URL { folder.appendingPathComponent("M4A originals", isDirectory: true) }
+
+    private var editedFiles: [FormatterFile] { files.filter { edited.contains(Self.key($0.url)) } }
+
+    /// Path inside RSFormat. The part before it changes with app updates.
+    private static func key(_ url: URL) -> String {
+        guard let range = url.path.range(of: "/RSFormat/") else { return url.lastPathComponent }
+        return String(url.path[range.upperBound...])
     }
 
     private var current: FormatterFile? { files.indices.contains(index) ? files[index] : nil }
@@ -77,7 +93,7 @@ struct FormatterView: View {
                         if let loadError {
                             Text(loadError).font(.caption).foregroundStyle(.red)
                         }
-                        Spacer().frame(height: 140)
+                        Spacer().frame(height: 196)
                     }
                     .padding(.horizontal, 22)
                 }
@@ -156,6 +172,7 @@ struct FormatterView: View {
             Text("Title, artist, album and cover come along. An M4A is only deleted once its MP3 is finished.")
         }
         .sheet(isPresented: $showFileList) { fileList }
+        .sheet(isPresented: $showPlaylists) { playlistPicker }
     }
 
     // MARK: Pieces
@@ -189,8 +206,8 @@ struct FormatterView: View {
             .buttonStyle(PlopButtonStyle())
             .disabled(convertProgress != nil)
         }
-        if let convertProblem {
-            Text(convertProblem)
+        if let problem {
+            Text(problem)
                 .font(.caption)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.red)
@@ -342,9 +359,73 @@ struct FormatterView: View {
                 .buttonStyle(PlopButtonStyle())
                 .disabled(saving)
             }
+
+            let count = editedFiles.count
+            Button(action: choosePlaylist) {
+                Label(count == 0 ? "Add to playlist" : "Add to playlist (\(count))", systemImage: "text.badge.plus")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background { LiquidGlassBackground(cornerRadius: 18, tint: .pink, strong: true) }
+            }
+            .buttonStyle(PlopButtonStyle())
+            .disabled(saving || convertProgress != nil)
+            .opacity(count == 0 ? 0.5 : 1)
         }
         .padding(.horizontal, 22)
         .padding(.bottom, 10)
+    }
+
+    private var playlistPicker: some View {
+        let count = editedFiles.count
+        return NavigationStack {
+            List {
+                Section {
+                    ForEach(player.playlists) { playlist in
+                        Button {
+                            showPlaylists = false
+                            addEdited(to: playlist)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Group {
+                                    if let cover = playlist.cover {
+                                        Image(uiImage: cover).resizable().scaledToFill()
+                                    } else {
+                                        Image(systemName: "music.note.list")
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                            .background(Color.white.opacity(0.1))
+                                    }
+                                }
+                                .frame(width: 46, height: 46)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(playlist.name).lineLimit(1)
+                                    Text(playlist.tracks.count == 1 ? "1 song" : "\(playlist.tracks.count) songs")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                } header: {
+                    Text(count == 1 ? "Where should your saved song go?" : "Where should your \(count) saved songs go?")
+                } footer: {
+                    Text(player.playlists.isEmpty
+                         ? "No playlists yet. Make a folder in Files › On My iPhone › RSMP3 first."
+                         : "They move out of RSFormat into that playlist. Songs you haven't saved stay here.")
+                }
+            }
+            .navigationTitle("Add to playlist")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showPlaylists = false } }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 
     private var fileList: some View {
@@ -387,7 +468,8 @@ struct FormatterView: View {
         var found: [FormatterFile] = []
         var others: [String] = []
         var convertible: [URL] = []
-        for url in urls where !Player.isImage(url) && !Lyrics.fileExtensions.contains(url.pathExtension.lowercased()) {
+        let originals = Self.key(Self.originalsFolder) + "/"
+        for url in urls where !Self.key(url).hasPrefix(originals) && !Player.isImage(url) && !Lyrics.fileExtensions.contains(url.pathExtension.lowercased()) {
             let type = TagEditor.identify(url)
             if type.kind != nil {
                 found.append(FormatterFile(url: url))
@@ -443,23 +525,79 @@ struct FormatterView: View {
     }
 
     private func saveAndNext() {
-        guard let current else { return }
+        guard saveCurrent() else { return }
+        show("Saved ✓")
+        if index < files.count - 1 { move(1) } else { loadTags() }
+    }
+
+    /// Saves the song on screen and says so if that fails.
+    private func saveCurrent() -> Bool {
+        guard let current else { return false }
         focused = nil
         saving = true
+        defer { saving = false }
         do {
             // Renamed first: if the name is taken, nothing gets saved and the typed text stays
-            let edited = clean(tags)
+            let typed = clean(tags)
             let renamed = try TagEditor.rename(current.url, to: fileName)
             files[index] = FormatterFile(url: renamed)
-            files[index] = FormatterFile(url: try TagEditor.write(edited, to: renamed))
+            let saved = try TagEditor.write(typed, to: renamed)
+            files[index] = FormatterFile(url: saved)
+            markEdited(saved, before: current.url)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-            show("Saved ✓")
-            if index < files.count - 1 { move(1) } else { loadTags() }
+            return true
         } catch {
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             show(error.localizedDescription)
+            return false
         }
-        saving = false
+    }
+
+    private func markEdited(_ url: URL, before old: URL) {
+        edited.remove(Self.key(old))
+        edited.insert(Self.key(url))
+        storeEdited()
+    }
+
+    private func storeEdited() {
+        UserDefaults.standard.set(Array(edited), forKey: "formatter.edited")
+    }
+
+    private func choosePlaylist() {
+        focused = nil
+        guard let current, !editedFiles.isEmpty else {
+            show("Save a song first")
+            return
+        }
+        // The song on screen was saved before and changed again since: save that too, or it would move without it
+        let changed = clean(tags) != clean(original) || fileName != TagEditor.baseName(current.url)
+        if changed, edited.contains(Self.key(current.url)) {
+            guard saveCurrent() else { return }
+            loadTags()
+        }
+        player.reload()
+        showPlaylists = true
+    }
+
+    /// Moves every saved song into this playlist. Songs that weren't saved stay in RSFormat.
+    private func addEdited(to playlist: Playlist) {
+        var problems: [String] = []
+        var moved = 0
+        for file in editedFiles {
+            do {
+                try TagEditor.move(file.url, toPlaylist: playlist.folder, originals: Self.originalsFolder)
+                edited.remove(Self.key(file.url))
+                moved += 1
+            } catch {
+                problems.append("\(file.name): \(error.localizedDescription)")
+            }
+        }
+        storeEdited()
+        loadFiles()
+        player.reload()
+        UINotificationFeedbackGenerator().notificationOccurred(problems.isEmpty ? .success : .warning)
+        if moved > 0 { show(moved == 1 ? "1 song added to \(playlist.name) ✓" : "\(moved) songs added to \(playlist.name) ✓") }
+        problem = problems.isEmpty ? nil : "Not added (still in RSFormat):\n" + problems.joined(separator: "\n")
     }
 
     /// Copies only artist and album to every song in RSFormat.
@@ -483,7 +621,9 @@ struct FormatterView: View {
             do {
                 let url = i == index ? try TagEditor.rename(file.url, to: fileName) : file.url
                 files[i] = FormatterFile(url: url)
-                files[i] = FormatterFile(url: try TagEditor.write(fileTags, to: url))
+                let saved = try TagEditor.write(fileTags, to: url)
+                files[i] = FormatterFile(url: saved)
+                markEdited(saved, before: file.url)
             } catch { failed += 1 }
         }
         UINotificationFeedbackGenerator().notificationOccurred(failed == 0 ? .success : .warning)
@@ -495,7 +635,7 @@ struct FormatterView: View {
     private func convertAll(deleteOriginals: Bool) {
         let songs = m4a
         guard !songs.isEmpty, convertProgress == nil else { return }
-        convertProblem = nil
+        problem = nil
         convertProgress = "Converting 1 of \(songs.count)…"
         Task {
             var problems: [String] = []
@@ -513,7 +653,7 @@ struct FormatterView: View {
             UINotificationFeedbackGenerator().notificationOccurred(problems.isEmpty ? .success : .warning)
             if done > 0 { show(done == 1 ? "1 song is MP3 now ✓" : "\(done) songs are MP3 now ✓") }
             if !problems.isEmpty {
-                convertProblem = "Not converted (the M4A is still there):\n" + problems.joined(separator: "\n")
+                problem = "Not converted (the M4A is still there):\n" + problems.joined(separator: "\n")
             }
         }
     }

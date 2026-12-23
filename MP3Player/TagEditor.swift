@@ -120,13 +120,36 @@ enum TagEditor {
         guard !fm.fileExists(atPath: target.path) else { throw TagError.nameTaken }
         try fm.moveItem(at: url, to: target)
 
-        let companions = Lyrics.fileExtensions.union(["mp4", "m4a"])
-        for file in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        where companions.contains(file.pathExtension.lowercased())
-            && file.deletingPathExtension().lastPathComponent.lowercased() == old.lowercased() {
+        for file in companions(of: old, in: folder) {
             try? fm.moveItem(at: file, to: folder.appendingPathComponent("\(name).\(file.pathExtension)"))
         }
         return target
+    }
+
+    /// Lyrics, animated cover and kept M4A that belong to the song with this name.
+    private static func companions(of name: String, in folder: URL) -> [URL] {
+        let endings = Lyrics.fileExtensions.union(["mp4", "m4a"])
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter {
+            endings.contains($0.pathExtension.lowercased())
+                && $0.deletingPathExtension().lastPathComponent.lowercased() == name.lowercased()
+        }
+    }
+
+    /// Moves a finished song into a playlist folder, together with its lyrics and animated cover.
+    /// Never replaces a song that's already there. A kept M4A goes to `originals` instead,
+    /// because next to the MP3 it would show up in the playlist as a second song.
+    static func move(_ url: URL, toPlaylist playlist: URL, originals: URL) throws {
+        let fm = FileManager.default
+        let target = playlist.appendingPathComponent(url.lastPathComponent)
+        guard !fm.fileExists(atPath: target.path) else { throw TagError.nameTaken }
+        let others = companions(of: baseName(url), in: url.deletingLastPathComponent()).filter { $0.path != url.path }
+        try fm.moveItem(at: url, to: target)
+        for file in others {
+            let isM4A = file.pathExtension.lowercased() == "m4a"
+            if isM4A { try? fm.createDirectory(at: originals, withIntermediateDirectories: true) }
+            try? fm.moveItem(at: file, to: (isM4A ? originals : playlist).appendingPathComponent(file.lastPathComponent))
+        }
     }
 
     /// Makes a cover small enough for tags (max 1000 px, JPEG).

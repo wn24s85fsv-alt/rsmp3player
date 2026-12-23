@@ -13,6 +13,8 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "8.4", date: "Dec 24, 2026",
+            new: ["Formatter: pink Add to playlist button. Pick a playlist and every song you saved moves there in one tap, with its lyrics and animated cover. Songs you haven't saved stay in RSFormat"]),
         ChangelogEntry(version: "8.3", date: "Dec 23, 2026",
             new: ["Formatter: new File name field that renames the file itself. Lyrics and an animated cover with the same name are renamed too"]),
         ChangelogEntry(version: "8.2.1", date: "Dec 23, 2026",

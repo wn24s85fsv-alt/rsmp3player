@@ -81,6 +81,8 @@ CI details:
   Nightcore, Leveling, Sleep timer, Resume, Playback, 8D, Boost, Width, Vinyl, Vocals, Games titles, Formatter, MP4.
 - **FormatterView.swift** + **TagEditor.swift:** ID3/FLAC tag editor for files in `RSFormat`.
   - **MP3Converter.swift** converts M4A files in `RSFormat` to MP3 (256 kbps) with LAME from `Vendor/lame`.
+  - The pink "Add to playlist" button moves the songs saved in the formatter (`formatter.edited`) into one playlist.
+    M4A files kept after converting go to `RSFormat/M4A originals`, which the formatter ignores.
   - The purple "Artist & album to all songs" button copies only artist and album.
 - **CloudSync.swift:** live sync of the game save with the iPad and the Quest app (Firebase Realtime Database via
   REST + server-sent events, no SDK). Path `sync/<CODE>/<name>` holds `{json, at, by, xp}`; `json` is the store's
