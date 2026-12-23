@@ -16,6 +16,13 @@ struct FormatterView: View {
     @State private var files: [FormatterFile] = []
     /// Types of files in RSFormat that can't be edited (e.g. "M4A"), so the screen can say why they're missing.
     @State private var skipped: [String] = []
+    /// M4A songs in RSFormat that can be converted to MP3.
+    @State private var m4a: [URL] = []
+    @State private var confirmConvert = false
+    /// "Converting 2 of 11…" while it runs, nil otherwise.
+    @State private var convertProgress: String?
+    /// Why some songs weren't converted.
+    @State private var convertProblem: String?
     @State private var index = 0
     @State private var tags = SongTags()
     @State private var original = SongTags()
@@ -52,6 +59,7 @@ struct FormatterView: View {
                         Spacer().frame(height: 50)
                         cover
                         fileSwitcher
+                        convertCard
                         if let skippedText {
                             Text(skippedText)
                                 .font(.caption)
@@ -137,6 +145,13 @@ struct FormatterView: View {
         } message: {
             Text("Every file in RSFormat gets this artist and album. Titles and covers stay as they are, so you can do those one by one.")
         }
+        .confirmationDialog(m4a.count == 1 ? "Convert 1 song to MP3?" : "Convert \(m4a.count) songs to MP3?",
+                            isPresented: $confirmConvert, titleVisibility: .visible) {
+            Button("Convert and delete the M4A files", role: .destructive) { convertAll(deleteOriginals: true) }
+            Button("Convert and keep the M4A files") { convertAll(deleteOriginals: false) }
+        } message: {
+            Text("Title, artist, album and cover come along. An M4A is only deleted once its MP3 is finished.")
+        }
         .sheet(isPresented: $showFileList) { fileList }
     }
 
@@ -149,13 +164,43 @@ struct FormatterView: View {
         return "\(count) skipped (\(kinds)). Only MP3 and FLAC can be edited."
     }
 
+    @ViewBuilder
+    private var convertCard: some View {
+        if !m4a.isEmpty || convertProgress != nil {
+            Button { focused = nil; confirmConvert = true } label: {
+                HStack(spacing: 10) {
+                    if let convertProgress {
+                        ProgressView().tint(.white)
+                        Text(convertProgress)
+                    } else {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                        Text(m4a.count == 1 ? "Convert 1 M4A song to MP3" : "Convert \(m4a.count) M4A songs to MP3")
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background { LiquidGlassBackground(cornerRadius: 18, tint: .orange, strong: true) }
+            }
+            .buttonStyle(PlopButtonStyle())
+            .disabled(convertProgress != nil)
+        }
+        if let convertProblem {
+            Text(convertProblem)
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.red)
+        }
+    }
+
     private var emptyState: some View {
         VStack(spacing: 14) {
             Image(systemName: "folder.badge.plus")
                 .font(.system(size: 44, weight: .light))
-            Text("No files to format")
+            Text(m4a.isEmpty ? "No files to format" : "Convert your songs first")
                 .font(.system(size: 24, weight: .light, design: .serif)).italic()
-            Text("Put MP3 or FLAC files (or a folder of them) into\nFiles › On My iPhone › RSMP3 › RSFormat")
+            Text("Put MP3, FLAC or M4A files (or a folder of them) into\nFiles › On My iPhone › RSMP3 › RSFormat")
                 .font(.footnote)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
@@ -165,6 +210,7 @@ struct FormatterView: View {
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.orange)
             }
+            convertCard
             Button("Refresh", action: loadFiles)
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 22)
@@ -336,12 +382,22 @@ struct FormatterView: View {
         let open = current?.url
         var found: [FormatterFile] = []
         var others: [String] = []
+        var convertible: [URL] = []
         for url in urls where !Player.isImage(url) && !Lyrics.fileExtensions.contains(url.pathExtension.lowercased()) {
             let type = TagEditor.identify(url)
-            if type.kind != nil { found.append(FormatterFile(url: url)) } else { others.append(type.label) }
+            if type.kind != nil {
+                found.append(FormatterFile(url: url))
+            } else if type.label == "M4A" {
+                // An M4A that was converted and kept has its MP3 next to it, so it's done
+                let mp3 = url.deletingLastPathComponent().appendingPathComponent(TagEditor.baseName(url) + ".mp3")
+                if mp3.path == url.path || !FileManager.default.fileExists(atPath: mp3.path) { convertible.append(url) }
+            } else {
+                others.append(type.label)
+            }
         }
         files = found.sorted { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }
         skipped = others
+        m4a = convertible.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
         // Stay on the same song when the list changes, so typed text isn't lost (tags load when the song changes)
         index = files.firstIndex { $0.url == open } ?? min(index, max(0, files.count - 1))
     }
@@ -421,6 +477,32 @@ struct FormatterView: View {
         show(failed == 0 ? "Artist & album saved to all \(files.count) songs ✓" : "Saved, but \(failed) couldn't be changed")
         loadTags()
         saving = false
+    }
+
+    private func convertAll(deleteOriginals: Bool) {
+        let songs = m4a
+        guard !songs.isEmpty, convertProgress == nil else { return }
+        convertProblem = nil
+        convertProgress = "Converting 1 of \(songs.count)…"
+        Task {
+            var problems: [String] = []
+            for (i, song) in songs.enumerated() {
+                convertProgress = "Converting \(i + 1) of \(songs.count)…"
+                do {
+                    try await MP3Converter.convert(song, deleteOriginal: deleteOriginals)
+                } catch {
+                    problems.append("\(song.lastPathComponent): \(error.localizedDescription)")
+                }
+            }
+            convertProgress = nil
+            loadFiles()
+            let done = songs.count - problems.count
+            UINotificationFeedbackGenerator().notificationOccurred(problems.isEmpty ? .success : .warning)
+            if done > 0 { show(done == 1 ? "1 song is MP3 now ✓" : "\(done) songs are MP3 now ✓") }
+            if !problems.isEmpty {
+                convertProblem = "Not converted (the M4A is still there):\n" + problems.joined(separator: "\n")
+            }
+        }
     }
 
     private func show(_ message: String) {

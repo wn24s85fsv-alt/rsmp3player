@@ -7,7 +7,7 @@ settings:
   base:
     # the build fills these in from your provisioning profile
     APP_BUNDLE_ID: com.example.mp3player
-    MARKETING_VERSION: "8.1.3"
+    MARKETING_VERSION: "8.2"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
@@ -24,6 +24,8 @@ targets:
         excludes: ["include/**", "LICENSE"]
     dependencies:
       - target: LiveActivity
+      # MP3 encoder for the formatter's M4A converter
+      - target: LAME
       # ONNX Runtime library, downloaded by the build from download.onnxruntime.ai
       - framework: Vendor/onnxruntime/onnxruntime.xcframework
         embed: false
@@ -52,12 +54,26 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_OBJC_BRIDGING_HEADER: MP3Player/ORT-Bridging-Header.h
         ORT_HEADERS: "$(SRCROOT)/Vendor/onnxruntime/Headers"
-        HEADER_SEARCH_PATHS: ["$(SRCROOT)/Vendor/ORTObjC/include", "$(SRCROOT)/Vendor/ORTObjC", "$(ORT_HEADERS)"]
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/Vendor/ORTObjC/include", "$(SRCROOT)/Vendor/ORTObjC", "$(ORT_HEADERS)", "$(SRCROOT)/Vendor/lame/include"]
         CLANG_CXX_LANGUAGE_STANDARD: gnu++20
         CLANG_ENABLE_OBJC_ARC: "YES"
         OTHER_LDFLAGS: ["-lc++", "-lz", "-lsqlite3"]
         UPDATE_BASE_URL: ""
         SYNC_DB_URL: ""
+  LAME:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: Vendor/lame
+        excludes: ["COPYING", "LICENSE", "README.md"]
+    settings:
+      base:
+        PRODUCT_NAME: mp3lame
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/Vendor/lame", "$(SRCROOT)/Vendor/lame/include"]
+        GCC_PREPROCESSOR_DEFINITIONS: ["HAVE_CONFIG_H=1", "NDEBUG=1"]
+        GCC_WARN_INHIBIT_ALL_WARNINGS: "YES"
+        CLANG_ENABLE_MODULES: "NO"
+        SKIP_INSTALL: "YES"
   LiveActivity:
     type: app-extension
     platform: iOS

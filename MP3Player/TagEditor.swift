@@ -52,10 +52,10 @@ enum TagEditor {
         return (nil, plainEnding ? ending.uppercased() : "unknown type")
     }
 
-    /// File name without ".mp3" / ".flac". Other dots ("Mr. Brightside") are part of the name.
+    /// File name without ".mp3" / ".flac" / ".m4a". Other dots ("Mr. Brightside") are part of the name.
     static func baseName(_ url: URL) -> String {
-        Kind(rawValue: url.pathExtension.lowercased()) == nil
-            ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent
+        ["mp3", "flac", "m4a"].contains(url.pathExtension.lowercased())
+            ? url.deletingPathExtension().lastPathComponent : url.lastPathComponent
     }
 
     static func read(_ url: URL) throws -> SongTags {
