@@ -14,6 +14,8 @@ developer, and reads replies on a phone, so keep replies short, plain and in Eng
 - **Rejected ideas, don't suggest again:** karaoke mode, music visualizer, Live Activity / Dynamic Island (no second
   profile possible with his iOSRocket cert), stable/experimental channels, a public signing website.
 - **Döner Clicker must stay outside the economy:** no coins, no XP, no shop items for it (it was "way too OP").
+- **Release without asking:** once a fix or feature is done and its test build passes, merge it to `main` yourself and
+  tell him the build number. He doesn't want to be asked first.
 - **Small fixes:** if he says "don't log this" or "don't change the version", leave `MARKETING_VERSION` and
   Changelog.swift alone.
 - **Settings:** settings open by shaking the phone or swiping right on the home screen, and are disabled inside the
