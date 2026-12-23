@@ -13,6 +13,8 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "8.3", date: "Dec 23, 2026",
+            new: ["Formatter: new File name field that renames the file itself. Lyrics and an animated cover with the same name are renamed too"]),
         ChangelogEntry(version: "8.2.1", date: "Dec 23, 2026",
             new: [],
             fixed: ["The song position no longer jumps to the end when you lock the phone and open the app again",
