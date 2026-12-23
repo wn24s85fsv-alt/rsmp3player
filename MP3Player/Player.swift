@@ -141,6 +141,7 @@ final class Player: NSObject, ObservableObject {
     private var files: [AVAudioFile?] = [nil, nil]
     private var deckFormats: [AVAudioFormat?] = [nil, nil]
     private var seekFrames: [AVAudioFramePosition] = [0, 0]
+    private var clocks = [DeckClock(), DeckClock()]
     private var active = 0
     private var generation = 0
 
@@ -403,6 +404,7 @@ final class Player: NSObject, ObservableObject {
         guard let file = files[i] else { return }
         let start = max(0, min(frame, file.length))
         seekFrames[i] = start
+        clocks[i] = DeckClock()
         let count = AVAudioFrameCount(file.length - start)
         guard count > 0 else { return }
         let gen = generation
@@ -419,7 +421,12 @@ final class Player: NSObject, ObservableObject {
 
     private var nodeTime: TimeInterval {
         guard let last = node.lastRenderTime, let t = node.playerTime(forNodeTime: last) else { return currentTime }
-        return min(Double(seekFrames[active] + t.sampleTime) / sampleRate, duration)
+        return max(0, min(Double(seekFrames[active] + playedFrames(t)) / sampleRate, duration))
+    }
+
+    /// Frames of the active deck played since it was scheduled, without jumps of the audio clock.
+    private func playedFrames(_ t: AVAudioTime) -> AVAudioFramePosition {
+        clocks[active].played(raw: t.sampleTime, framesPerSecond: sampleRate * playbackRate)
     }
 
     /// Restart the current song at a given time (seek / after interruptions).
@@ -431,7 +438,8 @@ final class Player: NSObject, ObservableObject {
         pauseVolume = 1
         generation += 1
         decks.forEach { $0.stop() }
-        if !engine.isRunning { try? engine.start() }
+        if playing, !engine.isRunning { try? engine.start() }
+        if !playing, engine.isRunning { engine.pause() }
         deckFade[active] = 1
         applyDeckVolumes()
         schedule(active, from: AVAudioFramePosition(max(0, time) * sampleRate))
@@ -798,14 +806,22 @@ final class Player: NSObject, ObservableObject {
                     await self.rampPause(to: 0, over: 0.35)
                     guard !Task.isCancelled, !self.isPlaying else { return }
                     self.decks.forEach { $0.pause() }
+                    self.engine.pause()
                 }
             } else {
                 decks.forEach { $0.pause() }
+                // Stop the engine too: while it runs (even silent) iOS tells the AirPods
+                // we're still playing, so the next stem press sends "pause" again, not "play".
+                engine.pause()
             }
         } else {
             if let end = sleepEnd, end <= Date() { sleepEnd = nil }
             if sleepEnd == nil { sleepVolume = 1 }
-            if !engine.isRunning { try? engine.start() }
+            if !engine.isRunning {
+                try? AVAudioSession.sharedInstance().setActive(true)
+                try? engine.start()
+            }
+            clocks[active].resume()   // the time spent paused doesn't count
             if fadeOn && pauseVolume >= 0.99 { pauseVolume = 0 }
             if !fadeOn { pauseVolume = 1 }
             node.play()
@@ -846,7 +862,7 @@ final class Player: NSObject, ObservableObject {
     private func prepareGapless(_ track: Track) {
         guard let file, let last = node.lastRenderTime, last.isHostTimeValid,
               let t = node.playerTime(forNodeTime: last) else { return }
-        let framesLeft = Double(file.length - (seekFrames[active] + t.sampleTime))
+        let framesLeft = Double(file.length - (seekFrames[active] + playedFrames(t)))
         guard framesLeft > 0 else { return }
         let to = 1 - active
         do { try load(track, into: to) } catch { return }
@@ -1093,6 +1109,31 @@ final class Player: NSObject, ObservableObject {
                 self.restart(at: time, playing: wasPlaying)
             }
             .store(in: &bag)
+    }
+}
+
+/// Counts how much of a song has been played.
+/// iOS can move the audio engine's clock while music keeps playing (e.g. when the phone is locked and
+/// unlocked). Used as it is, that makes the song position leap to the end. A step that doesn't fit the
+/// real time that passed is replaced by the real time.
+struct DeckClock {
+    private var lastRaw: AVAudioFramePosition = 0
+    private var correction: AVAudioFramePosition = 0
+    private var lastCheck = ProcessInfo.processInfo.systemUptime
+
+    mutating func resume() { lastCheck = ProcessInfo.processInfo.systemUptime }
+
+    mutating func played(raw: AVAudioFramePosition, framesPerSecond: Double) -> AVAudioFramePosition {
+        let now = ProcessInfo.processInfo.systemUptime
+        let expected = (now - lastCheck) * framesPerSecond
+        let step = Double(raw - lastRaw)
+        // Up to a second off is normal (buffers, speed changes). Too few frames just means playback stalled.
+        if step < -framesPerSecond || step > expected * 1.1 + framesPerSecond {
+            correction += AVAudioFramePosition(expected - step)
+        }
+        lastRaw = raw
+        lastCheck = now
+        return raw + correction
     }
 }
 
