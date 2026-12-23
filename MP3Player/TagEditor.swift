@@ -10,12 +10,13 @@ struct SongTags: Equatable {
 }
 
 enum TagError: LocalizedError {
-    case unsupported, damaged, writeFailed
+    case unsupported, damaged, writeFailed, nameTaken
     var errorDescription: String? {
         switch self {
         case .unsupported: return "Only MP3 and FLAC files can be edited."
         case .damaged: return "This file's tags couldn't be read."
         case .writeFailed: return "Saving failed. The original file wasn't changed."
+        case .nameTaken: return "Another file already has that name."
         }
     }
 }
@@ -92,6 +93,40 @@ enum TagEditor {
         let named = url.appendingPathExtension(kind.rawValue)
         // Fails if that name is taken; the tags are saved either way, so the song just keeps its old name
         do { try FileManager.default.moveItem(at: url, to: named); return named } catch { return url }
+    }
+
+    /// Gives a song a new file name (without ending) and returns where it is now.
+    /// Lyrics, an animated cover and a kept M4A with the same name move along, so they still belong to the song.
+    static func rename(_ url: URL, to newName: String) throws -> URL {
+        let old = baseName(url)
+        guard newName != old else { return url }
+        let ending = url.pathExtension.lowercased()
+        // "/" separates folders, and a leading dot would hide the file
+        var name = newName.replacingOccurrences(of: "/", with: "-").trimmingCharacters(in: .whitespacesAndNewlines)
+        if Kind(rawValue: ending) != nil, name.lowercased().hasSuffix("." + ending) { name.removeLast(ending.count + 1) }
+        while name.hasPrefix(".") { name.removeFirst() }
+        guard !name.isEmpty, name != old else { return url }
+
+        let fm = FileManager.default
+        let folder = url.deletingLastPathComponent()
+        let suffix: String
+        if Kind(rawValue: ending) != nil {
+            suffix = url.pathExtension
+        } else {
+            guard let kind = identify(url).kind else { throw TagError.unsupported }
+            suffix = kind.rawValue
+        }
+        let target = folder.appendingPathComponent("\(name).\(suffix)")
+        guard !fm.fileExists(atPath: target.path) else { throw TagError.nameTaken }
+        try fm.moveItem(at: url, to: target)
+
+        let companions = Lyrics.fileExtensions.union(["mp4", "m4a"])
+        for file in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        where companions.contains(file.pathExtension.lowercased())
+            && file.deletingPathExtension().lastPathComponent.lowercased() == old.lowercased() {
+            try? fm.moveItem(at: file, to: folder.appendingPathComponent("\(name).\(file.pathExtension)"))
+        }
+        return target
     }
 
     /// Makes a cover small enough for tags (max 1000 px, JPEG).

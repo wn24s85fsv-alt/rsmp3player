@@ -26,6 +26,8 @@ struct FormatterView: View {
     @State private var index = 0
     @State private var tags = SongTags()
     @State private var original = SongTags()
+    /// Name of the file itself, without ".mp3" / ".flac".
+    @State private var fileName = ""
     @State private var loadError: String?
     @State private var status: String?
     @State private var showCoverOptions = false
@@ -38,7 +40,7 @@ struct FormatterView: View {
 
     @Environment(\.scenePhase) private var scenePhase
 
-    enum Field { case title, artist, album }
+    enum Field { case fileName, title, artist, album }
 
     static var folder: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -67,6 +69,7 @@ struct FormatterView: View {
                                 .foregroundStyle(.secondary)
                         }
                         VStack(spacing: 10) {
+                            field("File name", text: $fileName, field: .fileName)
                             field("Title", text: $tags.title, field: .title)
                             field("Artist", text: $tags.artist, field: .artist)
                             field("Album", text: $tags.album, field: .album)
@@ -301,6 +304,7 @@ struct FormatterView: View {
                 .submitLabel(field == .album ? .done : .next)
                 .onSubmit {
                     switch field {
+                    case .fileName: focused = .title
                     case .title: focused = .artist
                     case .artist: focused = .album
                     case .album: focused = nil
@@ -404,6 +408,7 @@ struct FormatterView: View {
 
     private func loadTags() {
         guard let current else { return }
+        fileName = TagEditor.baseName(current.url)
         do {
             var read = try TagEditor.read(current.url)
             if read.title.isEmpty { read.title = TagEditor.baseName(current.url) }
@@ -442,7 +447,11 @@ struct FormatterView: View {
         focused = nil
         saving = true
         do {
-            files[index] = FormatterFile(url: try TagEditor.write(clean(tags), to: current.url))
+            // Renamed first: if the name is taken, nothing gets saved and the typed text stays
+            let edited = clean(tags)
+            let renamed = try TagEditor.rename(current.url, to: fileName)
+            files[index] = FormatterFile(url: renamed)
+            files[index] = FormatterFile(url: try TagEditor.write(edited, to: renamed))
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             show("Saved ✓")
             if index < files.count - 1 { move(1) } else { loadTags() }
@@ -455,7 +464,7 @@ struct FormatterView: View {
 
     /// Copies only artist and album to every song in RSFormat.
     /// Titles and covers of the other songs stay untouched; the song on screen
-    /// also keeps whatever title/cover you typed for it.
+    /// also keeps whatever file name/title/cover you typed for it.
     private func saveAll() {
         focused = nil
         saving = true
@@ -471,7 +480,11 @@ struct FormatterView: View {
                 fileTags.artist = shared.artist
                 fileTags.album = shared.album
             }
-            do { files[i] = FormatterFile(url: try TagEditor.write(fileTags, to: file.url)) } catch { failed += 1 }
+            do {
+                let url = i == index ? try TagEditor.rename(file.url, to: fileName) : file.url
+                files[i] = FormatterFile(url: url)
+                files[i] = FormatterFile(url: try TagEditor.write(fileTags, to: url))
+            } catch { failed += 1 }
         }
         UINotificationFeedbackGenerator().notificationOccurred(failed == 0 ? .success : .warning)
         show(failed == 0 ? "Artist & album saved to all \(files.count) songs ✓" : "Saved, but \(failed) couldn't be changed")

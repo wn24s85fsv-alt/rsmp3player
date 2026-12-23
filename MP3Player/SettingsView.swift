@@ -119,7 +119,7 @@ struct SettingsView: View {
                                 .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
-                        Text("Edit the cover, title, artist and album of MP3 and FLAC files in Files › On My iPhone › RSMP3 › RSFormat. M4A songs can be converted to MP3 there.")
+                        Text("Edit the file name, cover, title, artist and album of MP3 and FLAC files in Files › On My iPhone › RSMP3 › RSFormat. M4A songs can be converted to MP3 there.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
 
