@@ -157,6 +157,17 @@ CI details:
 - **Humour:** döner, ♿ and onion jokes are part of the app's humour. Keep the owner's tone.
 - **Device:** you can't test on a device, so be careful, and ask the owner to report bugs.
 
+## Web preview (for friends)
+
+- `web/` is a playable demo of the app in plain HTML/CSS/JS (no build step, no framework), made for PC browsers.
+  Link: https://wn24s85fsv-alt.github.io/rsmp3player/preview/
+- The iOS build copies it to `/preview/` with `web/tools/publish.sh`, so it goes online with each push to `main`.
+- `core.js` (helpers, icons, coins, stats), `player.js` (songs, audio chain), `games.js` (the 12 playable games and the
+  dimmed "only in the real app" tiles), `app.js` (screens, gestures, keyboard).
+- It is a separate copy, so app changes don't show up there by themselves. Keep odds and pay-outs equal to the app.
+- The songs are original and made by `web/tools/make_songs.py`. Never put real (copyrighted) songs or covers in `web/`.
+- To try it locally, use a server that supports range requests, or skipping inside songs won't work.
+
 ## Android / Meta Quest port
 
 - Lives in `android/` (Kotlin + Jetpack Compose, Media3). See `android/README.md` for the
