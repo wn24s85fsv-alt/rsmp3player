@@ -232,6 +232,10 @@ jobs:
           EOF
           cat site/version.json
 
+      - name: Web preview (playable demo at /preview/)
+        if: steps.signing.outputs.signed == 'true'
+        run: bash web/tools/publish.sh site/preview "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/Release-iphoneos/MP3Player.app/Info.plist)" "${{ github.run_number }}"
+
       - name: iPad copy (only if the IPAD_ secrets are present)
         if: steps.signing.outputs.signed == 'true'
         run: |
