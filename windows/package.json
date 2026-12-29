@@ -24,7 +24,7 @@
     "appId": "com.rsmp3.windows",
     "files": ["*.js", "ui/**/*"],
     "directories": { "output": "dist" },
-    "win": { "target": "nsis", "icon": "assets/icon.png" },
+    "win": { "target": "nsis", "icon": "ui/icon.ico" },
     "nsis": { "oneClick": true, "perMachine": false, "differentialPackage": false, "artifactName": "RSMP3-Setup.${ext}" },
     "publish": { "provider": "generic", "url": "https://github.com/wn24s85fsv-alt/rsmp3player/releases/download/windows-latest" }
   }

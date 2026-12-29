@@ -49,12 +49,18 @@ jobs:
           node test/smoke.js formatter & b=$!
           wait $a && wait $b
 
+      - name: Install it over the published version and check the icon
+        shell: pwsh
+        run: ./test/installed.ps1
+
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: rsmp3-windows-build-${{ github.run_number }}
           path: |
             windows/dist/RSMP3-Setup.exe
             windows/dist/latest.yml
+            windows/dist/icon-*.png
 
       # main also publishes the installer at a fixed link, which the app's updater reads too:
       # https://github.com/<owner>/<repo>/releases/download/windows-latest/RSMP3-Setup.exe

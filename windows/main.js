@@ -127,7 +127,7 @@ function guard(w) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1100, height: 760, minWidth: 420, minHeight: 560, ...config.bounds, show: false,
-    backgroundColor: '#000000', title: 'RSMP3', icon: path.join(UI, 'icon.png'),
+    backgroundColor: '#000000', title: 'RSMP3', icon: path.join(UI, 'icon.ico'),
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 36 },
     webPreferences: prefs()
   });
@@ -146,7 +146,7 @@ function openFormatter(paths) {
   if (tagWin) { if (tagWin.isMinimized()) tagWin.restore(); tagWin.focus(); return tagWin.webContents.send('songs', waiting.splice(0)); }
   tagWin = new BrowserWindow({
     width: 380, height: 700, minWidth: 340, minHeight: 480, ...config.formatter, show: false, frame: false,
-    backgroundColor: '#222226', title: 'Formatter', icon: path.join(UI, 'icon.png'), webPreferences: prefs()
+    backgroundColor: '#222226', title: 'Formatter', icon: path.join(UI, 'icon.ico'), webPreferences: prefs()
   });
   tagWin.once('ready-to-show', () => tagWin.show());
   guard(tagWin);
