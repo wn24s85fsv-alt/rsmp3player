@@ -2,15 +2,19 @@ import SwiftUI
 import UIKit
 import ImageIO
 import UniformTypeIdentifiers
+import AVFoundation
 
 enum AppTheme: String, CaseIterable, Identifiable {
-    case oled, liquidGlass, image
+    case oled, liquidGlass, image, video, aurora, clawd
     var id: String { rawValue }
     var name: String {
         switch self {
         case .oled: return "OLED"
         case .liquidGlass: return "Liquid Glass"
         case .image: return "Image"
+        case .video: return "Video"
+        case .aurora: return "Northern Lights"
+        case .clawd: return "Clawd"
         }
     }
 }
@@ -18,8 +22,14 @@ enum AppTheme: String, CaseIterable, Identifiable {
 @MainActor
 final class ThemeStore: ObservableObject {
     @Published var theme: AppTheme {
-        didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") }
+        didSet {
+            UserDefaults.standard.set(theme.rawValue, forKey: "theme")
+            listenIfNeeded()
+        }
     }
+    /// The user's own short video for the Video theme, and its first picture (shown until it plays).
+    @Published private(set) var videoURL: URL?
+    @Published private(set) var videoPoster: UIImage?
     @Published private(set) var backgroundImage: UIImage?
     /// Exclusive glass colours, free for everyone since 9.0.
     static let exclusiveTints: [(hex: String, emoji: String)] = [
@@ -64,7 +74,16 @@ final class ThemeStore: ObservableObject {
         }
     }
     /// Tint used for surfaces in the current theme.
-    var surfaceTint: Color? { theme == .liquidGlass ? glassTint : nil }
+    var surfaceTint: Color? {
+        switch theme {
+        case .liquidGlass: return glassTint
+        case .aurora: return Color(red: 0.59, green: 0.92, blue: 0.88).opacity(0.25)
+        default: return nil
+        }
+    }
+
+    /// Northern Lights and Clawd move with the music.
+    private func listenIfNeeded() { MusicEars.shared.enabled = theme == .aurora || theme == .clawd }
 
     static let glassPresets: [(name: String, hex: String)] = [
         ("Coral", "CF6B55"), ("Rose", "E84393"), ("Crimson", "C0392B"), ("Peach", "FAB1A0"),
@@ -84,6 +103,62 @@ final class ThemeStore: ObservableObject {
         backgroundImage = UIImage(contentsOfFile: backgroundURL.path)
         glassTintHex = UserDefaults.standard.string(forKey: "glassTint")
         autoGlass = UserDefaults.standard.bool(forKey: "glassAuto")
+        if let name = UserDefaults.standard.string(forKey: "themeVideo") {
+            let url = backgroundURL.deletingLastPathComponent().appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: url.path) {
+                videoURL = url
+                videoPoster = UIImage(contentsOfFile: Self.posterURL(for: url).path)
+            }
+        }
+        listenIfNeeded()
+    }
+
+    enum VideoProblem: LocalizedError {
+        case unplayable, tooLong, copy
+        var errorDescription: String? {
+            switch self {
+            case .unplayable: return "This video can't be played here. Try an MP4."
+            case .tooLong: return "This video is too long. Pick one under a minute."
+            case .copy: return "This video couldn't be copied."
+            }
+        }
+    }
+
+    private static func posterURL(for video: URL) -> URL {
+        video.deletingPathExtension().appendingPathExtension("jpg")
+    }
+
+    /// Checks that the clip plays and is short, keeps a copy of it and turns the Video theme on.
+    func setVideo(url: URL) async throws {
+        let asset = AVURLAsset(url: url)
+        guard let (playable, duration) = try? await asset.load(.isPlayable, .duration), playable,
+              let tracks = try? await asset.loadTracks(withMediaType: .video), !tracks.isEmpty
+        else { throw VideoProblem.unplayable }
+        guard duration.seconds <= 60 else { throw VideoProblem.tooLong }
+
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 1400, height: 1400)
+        let poster = (try? await generator.image(at: .zero)).map { UIImage(cgImage: $0.image) }
+
+        // a new name each time, so the player notices the new clip
+        let ending = url.pathExtension.isEmpty ? "mp4" : url.pathExtension.lowercased()
+        let copy = backgroundURL.deletingLastPathComponent()
+            .appendingPathComponent("theme-\(UUID().uuidString)").appendingPathExtension(ending)
+        do {
+            try await Task.detached { try FileManager.default.copyItem(at: url, to: copy) }.value
+        } catch { throw VideoProblem.copy }
+        try? poster?.jpegData(compressionQuality: 0.85)?.write(to: Self.posterURL(for: copy), options: .atomic)
+
+        let old = videoURL
+        UserDefaults.standard.set(copy.lastPathComponent, forKey: "themeVideo")
+        videoPoster = poster
+        videoURL = copy
+        theme = .video
+        if let old {
+            try? FileManager.default.removeItem(at: old)
+            try? FileManager.default.removeItem(at: Self.posterURL(for: old))
+        }
     }
 
     /// Accepts "CF6B55", "#cf6b55" or "F65". Returns false if it isn't a valid hex colour.
@@ -158,6 +233,25 @@ struct ThemeBackground: View {
                             .clipped()
                         Color.black.opacity(0.35)
                     }
+                case .video:
+                    if let url = themes.videoURL {
+                        if let poster = themes.videoPoster {
+                            Image(uiImage: poster)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: geo.size.width, height: geo.size.height)
+                                .clipped()
+                        }
+                        LoopingVideo(url: url, playing: true)
+                        LinearGradient(stops: [.init(color: .black.opacity(0.42), location: 0),
+                                               .init(color: .black.opacity(0.28), location: 0.4),
+                                               .init(color: .black.opacity(0.42), location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+                case .aurora:
+                    NorthernLightsBackground()
+                case .clawd:
+                    ClawdBackground()
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -171,20 +265,40 @@ struct ThemeBackground: View {
 extension View {
     /// Card / control surface that matches the theme (real Liquid Glass on iOS 26).
     /// Drawn as a background, so the content itself is never clipped or distorted.
-    func themedSurface(cornerRadius: CGFloat = 20) -> some View {
-        modifier(ThemedSurface(cornerRadius: cornerRadius))
+    /// `accent` is for the one main button: the Clawd theme fills it with his colour.
+    func themedSurface(cornerRadius: CGFloat = 20, accent: Bool = false) -> some View {
+        modifier(ThemedSurface(cornerRadius: cornerRadius, accent: accent))
+    }
+
+    /// Rounded cover, with little pixel steps as corners in the Clawd theme.
+    func coverShape(cornerRadius: CGFloat) -> some View {
+        modifier(CoverShape(cornerRadius: cornerRadius))
+    }
+}
+
+private struct CoverShape: ViewModifier {
+    @EnvironmentObject private var themes: ThemeStore
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        // small covers and the round vinyl label keep their shape
+        let pixels = themes.theme == .clawd && (16...30).contains(cornerRadius)
+        let shape = pixels ? AnyShape(PixelCorners()) : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        content.clipShape(shape).contentShape(shape)
     }
 }
 
 struct ThemedSurface: ViewModifier {
     @EnvironmentObject private var themes: ThemeStore
     let cornerRadius: CGFloat
+    var accent = false
 
     func body(content: Content) -> some View {
         content.background {
             SurfaceBackground(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
                               theme: themes.theme,
-                              tint: themes.surfaceTint)
+                              tint: themes.surfaceTint,
+                              accent: accent)
         }
     }
 }
@@ -193,12 +307,15 @@ private struct SurfaceBackground<S: Shape>: View {
     let shape: S
     let theme: AppTheme
     let tint: Color?
+    let accent: Bool
 
     var body: some View {
         switch theme {
+        case .clawd:
+            PixelCorners().fill(accent ? Color.clawdClay : Color.clawdSurface)
         case .oled:
             shape.fill(Color.white.opacity(0.08))
-        case .liquidGlass, .image:
+        case .liquidGlass, .image, .video, .aurora:
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
                 shape.fill(Color.white.opacity(0.001))

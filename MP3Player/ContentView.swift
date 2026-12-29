@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject private var player: Player
     @EnvironmentObject private var updater: Updater
+    @EnvironmentObject private var themes: ThemeStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var showPlayer = false
     @State private var showSettings = false
@@ -30,15 +31,18 @@ struct ContentView: View {
                     }
             }
             .safeAreaInset(edge: .bottom) {
-                if player.current != nil {
-                    MiniPlayer { showPlayer = true }
+                VStack(spacing: 0) {
+                    if themes.theme == .clawd { ClawdStrip() }
+                    if player.current != nil {
+                        MiniPlayer { showPlayer = true }
+                    }
                 }
             }
             // Swipe right on the home screen opens Settings (shaking still works too)
             .simultaneousGesture(
                 DragGesture(minimumDistance: 25)
                     .onEnded { g in
-                        guard path.isEmpty, !showSearch,
+                        guard path.isEmpty, !showSearch, !ClawdBrain.shared.justCarried,
                               g.translation.width > 90,
                               abs(g.translation.height) < g.translation.width * 0.6 else { return }
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -79,6 +83,9 @@ struct ContentView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { GhostGesture.shared.install() }
         }
         .task { await updater.check() }
+        .onChange(of: themes.theme, initial: true) { _, theme in
+            ClawdBrain.shared.setActive(theme == .clawd, player: player)
+        }
         .onChange(of: scenePhase) { _, phase in
             player.stats.setForeground(phase == .active)
             if phase != .active { player.saveResume() }
@@ -289,8 +296,7 @@ struct CoverTile: View {
                     .themedSurface(cornerRadius: 22)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .coverShape(cornerRadius: 22)
     }
 }
 
@@ -519,6 +525,6 @@ struct ArtworkView: View {
                     }
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .coverShape(cornerRadius: cornerRadius)
     }
 }
