@@ -1,0 +1,15 @@
+'use strict';
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const call = name => (...args) => ipcRenderer.invoke(name, ...args);
+contextBridge.exposeInMainWorld('pc', {
+  library: call('library'), chooseFolder: call('chooseFolder'), rescan: call('rescan'),
+  pickSongs: call('pickSongs'), pickSongFolder: call('pickSongFolder'), pickImage: call('pickImage'),
+  expand: call('expand'), readTags: call('readTags'), saveSong: call('saveSong'), moveSong: call('moveSong'), playlists: call('playlists'),
+  openFormatter: call('openFormatter'), waitingSongs: call('waitingSongs'), closeFormatter: call('closeFormatter'), setBackground: call('setBackground'),
+  unsaved: n => ipcRenderer.send('unsaved', n),
+  pathOf: file => webUtils.getPathForFile(file),
+  onLibrary: fn => ipcRenderer.on('library', (_, lib) => fn(lib)),
+  onMoved: fn => ipcRenderer.on('moved', (_, from, to) => fn(from, to)),
+  onSongs: fn => ipcRenderer.on('songs', (_, paths) => fn(paths)),
+  onUpdate: fn => ipcRenderer.on('update', (_, v) => fn(v))
+});

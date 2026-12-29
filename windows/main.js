@@ -1,0 +1,180 @@
+'use strict';
+const { app, BrowserWindow, dialog, ipcMain, net, protocol, session } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const tags = require('./tags');
+const Library = require('./library');
+
+// Tests use their own folder, so they never touch the real settings.
+if (process.env.RSMP3_DATA) app.setPath('userData', process.env.RSMP3_DATA);
+app.setAppUserModelId('com.rsmp3.windows');
+protocol.registerSchemesAsPrivileged([{ scheme: 'rsmp3', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+const UI = path.join(__dirname, 'ui');
+const data = name => path.join(app.getPath('userData'), name);
+let win, tagWin, library, config = {}, watcher, scanTimer, scanning = null, unsaved = 0, waiting = [], current = { playlists: [], tracks: {} };
+
+const saveConfig = () => fs.writeFileSync(data('config.json'), JSON.stringify(config));
+
+/* ---------- pages, songs and covers: rsmp3://app/… ---------- */
+const notFound = () => new Response('', { status: 404 });
+async function serve(req) {
+  const url = new URL(req.url), file = url.searchParams.get('p');
+  try {
+    if (url.pathname === '/file') {
+      if (!file || !(tags.isAudio(file) || tags.isImage(file))) return notFound();
+      return await net.fetch(pathToFileURL(file).toString());
+    }
+    if (url.pathname === '/cover') {
+      if (!file || !tags.isAudio(file)) return notFound();
+      const c = tags.cover(file);
+      return c ? new Response(c.data, { headers: { 'content-type': c.type, 'cache-control': 'max-age=3600' } }) : notFound();
+    }
+    if (url.pathname === '/background') return await net.fetch(pathToFileURL(data('background')).toString());
+    const page = path.join(UI, path.normalize(decodeURIComponent(url.pathname)));
+    return page.startsWith(UI + path.sep) ? await net.fetch(pathToFileURL(page).toString()) : notFound();
+  } catch { return notFound(); }
+}
+
+/* ---------- library ---------- */
+async function scan() {
+  if (!config.root) return { root: null, playlists: [], tracks: {} };
+  if (scanning) await scanning;
+  scanning = library.scan(config.root);
+  try { return current = await scanning; } finally { scanning = null; }
+}
+async function push() { const lib = await scan(); if (win && !win.isDestroyed()) win.webContents.send('library', lib); }
+function watch() {
+  watcher?.close(); watcher = null;
+  if (!config.root) return;
+  try {
+    watcher = fs.watch(config.root, { recursive: true }, (_, name) => {
+      if (name && path.basename(String(name)).startsWith('.rsmp3-')) return;
+      clearTimeout(scanTimer); scanTimer = setTimeout(push, 1500);
+    });
+    watcher.on('error', () => { /* folder went away, e.g. a USB stick */ });
+  } catch { /* no live updates for this folder */ }
+}
+
+/** Files and folders → the songs in them. */
+async function expand(paths) {
+  const out = [];
+  const visit = async (p, depth) => {
+    let st; try { st = await fs.promises.stat(p); } catch { return; }
+    if (st.isFile()) { if (tags.isAudio(p)) out.push(p); return; }
+    if (depth > 5) return;
+    const names = (await fs.promises.readdir(p).catch(() => [])).filter(n => !n.startsWith('.'));
+    names.sort(new Intl.Collator(undefined, { numeric: true }).compare);
+    for (const n of names) await visit(path.join(p, n), depth + 1);
+  };
+  for (const p of paths) await visit(p, 0);
+  return [...new Set(out)];
+}
+const pick = async options => { const r = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || win, options); return r.canceled ? null : r.filePaths; };
+const songFilter = [{ name: 'Songs', extensions: tags.AUDIO.map(e => e.slice(1)) }];
+const imageFilter = [{ name: 'Pictures', extensions: tags.IMAGE.map(e => e.slice(1)) }];
+
+ipcMain.handle('library', scan);
+ipcMain.handle('rescan', push);
+ipcMain.handle('chooseFolder', async () => {
+  const r = await pick({ title: 'Pick your music folder', defaultPath: config.root || app.getPath('music'), properties: ['openDirectory'] });
+  if (!r) return null;
+  config.root = r[0]; saveConfig(); watch();
+  return scan();
+});
+ipcMain.handle('pickSongs', async () => pick({ title: 'Open songs', defaultPath: config.root, filters: songFilter, properties: ['openFile', 'multiSelections'] }));
+ipcMain.handle('pickSongFolder', async () => { const r = await pick({ title: 'Open a folder', defaultPath: config.root, properties: ['openDirectory'] }); return r && expand(r); });
+ipcMain.handle('pickImage', async () => (await pick({ title: 'Pick a picture', defaultPath: app.getPath('pictures'), filters: imageFilter, properties: ['openFile'] }))?.[0] ?? null);
+ipcMain.handle('expand', (_, paths) => expand(paths));
+ipcMain.handle('readTags', (_, file) => { try { return tags.read(file); } catch (e) { return { error: String(e.message || e) }; } });
+const reason = e => ['EPERM', 'EACCES', 'EBUSY'].includes(e.code) ? 'Windows says this file is read-only or in use' : e.code === 'ENOENT' ? "This file isn't there any more" : String(e.message || e);
+/** Renames the song if needed, writes its tags, and returns where it is now. */
+ipcMain.handle('saveSong', async (_, file, name, changes) => {
+  let now = file;
+  try {
+    now = await tags.rename(file, name);
+    if (now !== file) win?.webContents.send('moved', file, now);
+    if (Object.keys(changes).length) await tags.write(now, changes);
+    return { path: now };
+  } catch (e) { return { path: now, error: reason(e) }; }
+});
+ipcMain.handle('playlists', async () => {
+  const l = await scan();
+  return l.playlists.map(p => ({ id: p.id, name: p.name, count: p.tracks.length, root: p.id === l.root, cover: p.cover, coverSong: p.tracks.find(t => l.tracks[t].hasCover) || null }));
+});
+ipcMain.handle('moveSong', async (_, file, playlist) => {
+  try {
+    if (!current.playlists.some(p => p.id === playlist)) throw new Error('That playlist is gone');
+    const now = await tags.move(file, playlist);
+    if (now !== file) win?.webContents.send('moved', file, now);
+    return { path: now };
+  } catch (e) { return { path: file, error: reason(e) }; }
+});
+ipcMain.handle('openFormatter', (_, paths) => openFormatter(paths));
+ipcMain.handle('waitingSongs', () => waiting.splice(0));
+ipcMain.handle('closeFormatter', () => tagWin?.close());
+ipcMain.handle('setBackground', async (_, file) => { if (tags.isImage(file)) await fs.promises.copyFile(file, data('background')); });
+ipcMain.on('unsaved', (_, n) => { unsaved = n; });
+
+/* ---------- window ---------- */
+const prefs = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' });
+/** Pages never open other pages, and a file dropped in the wrong place must not replace the app. */
+function guard(w) {
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-navigate', e => e.preventDefault());
+}
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1100, height: 760, minWidth: 420, minHeight: 560, ...config.bounds, show: false,
+    backgroundColor: '#000000', title: 'RSMP3', icon: path.join(UI, 'icon.png'),
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 36 },
+    webPreferences: prefs()
+  });
+  win.once('ready-to-show', () => { if (config.maximized) win.maximize(); win.show(); });
+  guard(win);
+  win.on('close', e => {
+    if (tagWin) { if (!mayClose(tagWin)) return e.preventDefault(); tagWin.destroy(); }
+    config.maximized = win.isMaximized(); config.bounds = win.getNormalBounds(); saveConfig();
+  });
+  win.loadURL('rsmp3://app/index.html');
+}
+
+/** The formatter is its own small window, like Ear Tag. */
+function openFormatter(paths) {
+  waiting.push(...(paths || []));
+  if (tagWin) { if (tagWin.isMinimized()) tagWin.restore(); tagWin.focus(); return tagWin.webContents.send('songs', waiting.splice(0)); }
+  tagWin = new BrowserWindow({
+    width: 380, height: 700, minWidth: 340, minHeight: 480, ...config.formatter, show: false, frame: false,
+    backgroundColor: '#222226', title: 'Formatter', icon: path.join(UI, 'icon.png'), webPreferences: prefs()
+  });
+  tagWin.once('ready-to-show', () => tagWin.show());
+  guard(tagWin);
+  tagWin.on('close', e => { if (!mayClose(tagWin)) return e.preventDefault(); config.formatter = tagWin.getNormalBounds(); saveConfig(); });
+  tagWin.on('closed', () => { tagWin = null; unsaved = 0; });
+  tagWin.loadURL('rsmp3://app/formatter.html');
+}
+const mayClose = w => !unsaved || dialog.showMessageBoxSync(w, { type: 'warning', message: `You have unsaved changes in ${unsaved} ${unsaved === 1 ? 'song' : 'songs'}.`, buttons: ['Go back', 'Close without saving'], defaultId: 0, cancelId: 0 }) === 1;
+
+/** Looks for a new version at start, downloads it quietly and installs it when the app closes. */
+function checkUpdates() {
+  if (!app.isPackaged || process.env.RSMP3_DATA) return;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.disableDifferentialDownload = true;
+  autoUpdater.on('update-downloaded', i => win?.webContents.send('update', i.version));
+  autoUpdater.on('error', () => { /* offline: try again next start */ });
+  autoUpdater.checkForUpdates().catch(() => {});
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.whenReady().then(() => {
+    try { config = JSON.parse(fs.readFileSync(data('config.json'), 'utf8')); } catch { /* first start */ }
+    library = new Library(data('library.json'));
+    protocol.handle('rsmp3', serve);
+    session.defaultSession.setPermissionRequestHandler((_, __, done) => done(false));
+    createWindow(); watch(); checkUpdates();
+  });
+  app.on('window-all-closed', () => app.quit());
+}

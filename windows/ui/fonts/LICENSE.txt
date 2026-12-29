@@ -1,0 +1,2 @@
+Nunito, Inter and Newsreader are licensed under the SIL Open Font License 1.1 (https://openfontlicense.org).
+Copyright The Nunito Project Authors, The Inter Project Authors, The Newsreader Project Authors.

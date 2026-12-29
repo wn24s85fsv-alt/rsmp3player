@@ -3,10 +3,12 @@ name: Build IPA
 on:
   push:
     branches: [main]
-    # Android-only changes don't need a new iPhone build
+    # Android- and Windows-only changes don't need a new iPhone build
     paths-ignore:
       - 'android/**'
       - '.github/workflows/build-apk.yml'
+      - 'windows/**'
+      - '.github/workflows/build-exe.yml'
   workflow_dispatch:
 
 permissions:

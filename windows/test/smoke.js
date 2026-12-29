@@ -1,0 +1,150 @@
+'use strict';
+/* Starts the real app with a throwaway music folder and clicks through it.
+   `smoke.js player` and `smoke.js formatter` don't depend on each other and can run at the same time.
+   RSMP3_EXE = path of a built RSMP3.exe tests that instead of the source. RSMP3_SHOTS = folder for screenshots. */
+const { _electron } = require('playwright-core');
+const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
+const tags = require('../tags');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rsmp3-app-')), music = path.join(tmp, 'Müsic & more'), shots = process.env.RSMP3_SHOTS;
+const src = path.join(__dirname, '../../web/songs'), icon = path.join(__dirname, '../ui/icon.png');
+const part = process.argv[2] || 'all', runs = name => part === 'all' || part === name;
+const until = async (what, fn, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('Timed out: ' + what); await new Promise(r => setTimeout(r, 100)); } };
+
+(async () => {
+  for (const [dir, songs] of [['döner nights', ['extra-scharf', 'mit-alles']], ['neon #1 100%', ['neon-drive', 'last-exit', 'slow-rain']]]) {
+    fs.mkdirSync(path.join(music, dir), { recursive: true });
+    for (const s of songs) fs.copyFileSync(path.join(src, s + '.mp3'), path.join(music, dir, s + '.mp3'));
+  }
+  fs.copyFileSync(icon, path.join(music, 'döner nights', 'cover.png'));
+  const env = { ...process.env, RSMP3_DATA: path.join(tmp, 'data') };
+  const exe = process.env.RSMP3_EXE;
+  const launch = () => _electron.launch(exe ? { executablePath: exe, env } : { args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), path.join(__dirname, '..')], executablePath: require('electron'), env });
+  let app = await launch(), page = await app.firstWindow();
+  const problems = [];
+  const listen = () => { page.on('pageerror', e => problems.push(e.message)); page.on('console', m => m.type() === 'error' && problems.push(m.text())); };
+  listen();
+  const choose = p => app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, p);
+  const shot = async n => { if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: path.join(shots, n + '.png') }); } };
+
+  // library
+  await page.getByText('pick your music folder.').waitFor(); await shot('0-first-start');
+  await choose(music); await page.getByRole('button', { name: 'Choose folder' }).click();
+  await page.getByRole('button', { name: /döner nights/ }).waitFor();
+  await shot('1-home');
+
+  if (runs('player')) {
+  // playing
+  await page.getByRole('button', { name: /neon #1/ }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await until('sound', () => page.evaluate(() => player.playing && player.time > 0.4));
+  await shot('2-playlist');
+  await page.keyboard.press('Space'); assert.equal(await page.evaluate(() => player.deck.el.paused), true);
+  await page.keyboard.press('Space');
+
+  // gapless change, then a crossfade with both decks running
+  const first = await page.evaluate(() => player.path);
+  await page.evaluate(() => player.seek(player.duration - 2));
+  await until('next song', () => page.evaluate(p => player.path !== p && player.time > 0.2, first));
+  const second = await page.evaluate(() => { prefs.fade = 3; player.seek(player.duration - 4); return player.path; });
+  await until('crossfade', () => page.evaluate(p => player.path !== p && player.decks.every(d => !d.el.paused), second));
+  await page.waitForTimeout(1500);
+  const mid = await page.evaluate(() => [player.deck.gain.gain.value, player.other.gain.gain.value]);
+  assert.ok(mid.every(g => g > 0.3 && g < 0.98), 'both songs fading: ' + mid);
+  await until('fade done', () => page.evaluate(() => !player.other.url && player.deck.gain.gain.value === 1));
+  // end of the list with repeat off stops
+  await page.evaluate(() => { prefs.fade = 0; prefs.repeat = 'off'; player.settle(); player.seek(player.duration - 1); });
+  await until('stop at the end', () => page.evaluate(() => !player.playing));
+  await page.evaluate(() => { prefs.repeat = 'all'; player.play(); });
+  await page.getByRole('button', { name: 'Open the player' }).click(); await page.waitForTimeout(500); await shot('3-player');
+  await page.keyboard.press('Escape');
+
+  // settings
+  await page.getByRole('button', { name: 'Settings' }).click();
+  assert.deepEqual(await page.locator('.card h2').allTextContents(), ['Themes', 'Equalizer', 'Crossfade']);
+  await page.getByRole('button', { name: 'Bass Boost' }).click();
+  await until('EQ', () => page.evaluate(() => Math.abs(player.fx.eq[0].gain.value - 6) < 0.1));
+  await page.getByRole('button', { name: 'Liquid Glass' }).click();
+  await page.getByRole('switch', { name: 'Colour from cover' }).click();
+  await shot('4-settings');
+  await page.getByRole('button', { name: 'Back' }).click();
+  }
+
+  if (runs('formatter')) {
+  // formatter: its own window, opened from a song that is playing
+  await page.getByRole('button', { name: /döner nights/ }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await until('sound', () => page.evaluate(() => player.playing && player.time > 0.2));
+  const opened = app.waitForEvent('window');
+  await page.getByRole('button', { name: 'Edit tags' }).first().click();
+  let f = await opened; const main = page; page = f; listen(); page = main;
+  const box = (name, p = f) => p.getByRole('textbox', { name, exact: true });
+  const fshot = async n => { if (shots) { await f.waitForTimeout(400); await f.screenshot({ path: path.join(shots, n + '.png') }); } };
+  const list = path.join(music, 'döner nights');
+  await box('Title').waitFor();
+  assert.equal(await box('Title').inputValue(), tags.read(path.join(list, 'extra-scharf.mp3')).title || 'extra-scharf');
+  await box('Title').fill('Cops and robbers'); await box('Artist').fill('AC/DC'); await box('File name').fill('01 Cops: robbers');
+  await choose(icon); await f.getByRole('button', { name: 'Change the cover' }).click();
+  await f.locator('.cover img').waitFor();
+  await fshot('5-formatter');
+  await f.keyboard.press('Control+s');
+  await f.getByText('Saved ✓').waitFor();
+  const song = path.join(list, '01 Cops- robbers.mp3');
+  let t = tags.read(song);
+  assert.deepEqual([t.title, t.artist, t.hasCover], ['Cops and robbers', 'AC/DC', true]);
+  assert.ok(!fs.existsSync(path.join(list, 'extra-scharf.mp3')));
+  await until('player follows the renamed song', () => page.evaluate(p => player.path === p && player.track.title === 'Cops and robbers' && player.playing && !player.deck.el.error, song));
+
+  // new songs from outside: typed text waits, artist & album to all, then into a playlist
+  const inbox = path.join(tmp, 'downloads'); fs.mkdirSync(inbox);
+  for (const [i, s] of ['3am-window', 'one-more-slice', 'mit-alles'].entries()) fs.copyFileSync(path.join(src, s + '.mp3'), path.join(inbox, `${i + 1}.mp3`));
+  const titles = [1, 2, 3].map(i => tags.read(path.join(inbox, i + '.mp3')).title);
+  await f.getByRole('button', { name: 'Song list' }).click(); await fshot('6-formatter-list');
+  await f.getByRole('button', { name: 'Clear list' }).click();
+  await f.getByText('No songs opened').waitFor(); await f.keyboard.press('Escape'); await fshot('7-formatter-empty');
+  await choose(inbox); await f.locator('.empty').getByRole('button', { name: 'Open folder' }).click();
+  await until('first song', async () => await f.locator('.head span').textContent() === '1.mp3');
+  await box('Artist').fill('underscores'); await box('Album').fill('Wallsocket');
+  await f.getByRole('button', { name: 'Next song', exact: true }).click();
+  await until('second song', async () => await box('File name').inputValue() === '2');
+  await f.getByRole('button', { name: 'Previous song', exact: true }).click();
+  await until('typed text kept', async () => await box('Artist').inputValue() === 'underscores');
+  await f.getByRole('button', { name: 'Artist & album to all songs' }).click(); await fshot('8-formatter-all');
+  await f.getByRole('button', { name: 'Save to all' }).click();
+  await f.getByText('Artist & album saved to all 3 songs ✓').waitFor();
+  for (const i of [1, 2, 3]) { t = tags.read(path.join(inbox, i + '.mp3')); assert.deepEqual([t.artist, t.album, t.title], ['underscores', 'Wallsocket', titles[i - 1] || (i === 1 ? '1' : '')]); }
+  await f.getByRole('button', { name: 'Add saved to playlist (3)' }).click();
+  await f.getByRole('button', { name: /neon #1/ }).waitFor(); await fshot('9-formatter-playlist');
+  await f.getByRole('button', { name: /neon #1/ }).click();
+  await f.getByText('3 songs added to neon #1 100% ✓').waitFor();
+  assert.deepEqual(fs.readdirSync(inbox), []);
+  await until('songs in the library', () => page.evaluate(() => Object.keys(lib.tracks).length === 8));
+  // a name that is taken is refused and nothing is lost
+  await page.evaluate(p => pc.openFormatter([p]), song);
+  await until('song back', async () => await box('File name').inputValue() === '01 Cops- robbers');
+  await box('File name').fill('mit-alles'); await f.getByRole('button', { name: 'Save', exact: true }).click();
+  await f.getByText('There is already a file called mit-alles.mp3').waitFor();
+  assert.ok(fs.existsSync(song));
+  await box('File name').fill('01 Cops- robbers');
+  await f.getByRole('button', { name: 'Close' }).click();
+  await until('formatter closed', () => app.windows().length === 1);
+  await page.getByRole('button', { name: 'Back' }).click();
+  }
+
+  // a song added in Explorer shows up by itself; search; the last song comes back after a restart
+  fs.copyFileSync(path.join(src, 'onion-tears.mp3'), path.join(music, 'döner nights', 'onion-tears.mp3'));
+  await until('new song', () => page.evaluate(() => Object.keys(lib.tracks).some(p => p.includes('onion-tears'))));
+  await page.getByRole('textbox', { name: 'Search songs' }).fill('onion');
+  assert.equal(await page.locator('.track').count(), 1);
+  await page.locator('.track .num').click();
+  await until('sound', () => page.evaluate(() => player.time > 0.3));
+  await app.close();
+  app = await launch(); page = await app.firstWindow(); listen();
+  await page.waitForFunction(() => document.readyState === 'complete');
+  await until('resume', () => page.evaluate(() => !!player.track && player.path.includes('onion-tears') && !player.playing));
+  if (runs('player')) assert.equal(await page.evaluate(() => prefs.theme), 'glass');
+  await app.close();
+  assert.deepEqual(problems, []);
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+  console.log('smoke test passed: ' + part);
+})().catch(e => { console.error(e); process.exit(1); });

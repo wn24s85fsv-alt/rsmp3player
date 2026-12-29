@@ -115,3 +115,11 @@ CI details:
 - Built by `.github/workflows/build-apk.yml` on pushes that touch `android/`; the iOS build
   ignores those paths. Pushes to `main` publish `releases/download/android-latest/rsmp3-quest.apk`.
 - Claude's sandbox has no Android SDK, so the CI build is the compile check.
+
+## Windows app
+
+- Lives in `windows/` (Electron, plain HTML/CSS/JS). See `windows/README.md`.
+- No games. Settings are only themes, EQ and crossfade. The formatter is a separate window that looks 1:1 like Ear Tag.
+- Built by `.github/workflows/build-exe.yml` on pushes that touch `windows/`; the iOS build ignores those paths.
+  Pushes to `main` publish `releases/download/windows-latest/RSMP3-Setup.exe`, and installed apps update themselves.
+- `node test/smoke.js` clicks through the real app and also runs here (with `xvfb-run`).
