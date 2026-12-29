@@ -36,6 +36,15 @@ svg.i.line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: 
 .bg i:nth-child(3) { left: 16vmax; bottom: -26vmax; background: var(--b3, #af52de); }
 .image .bg i { display: none; } .image .bg { background: linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .45)), var(--photo, none) center / cover, #000; }
 
+/* moving backgrounds from scenes.js; the big player shows the same one, so the page fades out behind it */
+.scene-bg, .scene-bg > * { position: absolute; inset: 0; width: 100%; height: 100%; } .scene-bg { display: none; } .scene .scene-bg { display: block; } .scene .bg i { display: none; }
+.scene .np .bg { background: none; } .scene > :is(.top, .view, .bar) { transition: opacity .3s; } .scene:has(.np.open) > :is(.top, .view, .bar) { opacity: 0; }
+.aurora .clip-bg, .scene:not(.aurora) .scene-bg > :not(.clip-bg) { display: none; } .clip-bg { object-fit: cover; }
+.scene:not(.aurora) .scene-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, .42), rgba(0, 0, 0, .28) 40%, rgba(0, 0, 0, .42)); }
+.aurora .scene-bg { background: linear-gradient(#02040d, #06142a 55%, #0c2b3a); } .lights { mix-blend-mode: screen; } .scene-bg .hills { top: auto; height: 24%; } .hills svg { width: 100%; height: 100%; display: block; }
+.scene-bg .star { right: auto; bottom: auto; width: 130px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, transparent, #fff); opacity: 0; }
+.version { text-align: center; }
+
 /* sliders, switches, chips */
 input[type=range] { appearance: none; width: 100%; height: 22px; background: none; cursor: pointer; margin: 0; }
 input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(#fff, #fff) 0 / var(--p, 0%) 100% no-repeat, rgba(255, 255, 255, .22); }

@@ -23,7 +23,7 @@ async function serve(req) {
   const url = new URL(req.url), file = url.searchParams.get('p');
   try {
     if (url.pathname === '/file') {
-      if (!file || !(tags.isAudio(file) || tags.isImage(file))) return notFound();
+      if (!file || !(tags.isAudio(file) || tags.isImage(file) || tags.isVideo(file))) return notFound();
       return await net.fetch(pathToFileURL(file).toString());
     }
     if (url.pathname === '/cover') {
@@ -32,6 +32,7 @@ async function serve(req) {
       return c ? new Response(c.data, { headers: { 'content-type': c.type, 'cache-control': 'max-age=3600' } }) : notFound();
     }
     if (url.pathname === '/background') return await net.fetch(pathToFileURL(data('background')).toString());
+    if (url.pathname === '/video') return await net.fetch(pathToFileURL(data('video')).toString());
     const page = path.join(UI, path.normalize(decodeURIComponent(url.pathname)));
     return page.startsWith(UI + path.sep) ? await net.fetch(pathToFileURL(page).toString()) : notFound();
   } catch { return notFound(); }
@@ -74,6 +75,7 @@ async function expand(paths) {
 const pick = async options => { const r = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || win, options); return r.canceled ? null : r.filePaths; };
 const songFilter = [{ name: 'Songs', extensions: tags.AUDIO.map(e => e.slice(1)) }];
 const imageFilter = [{ name: 'Pictures', extensions: tags.IMAGE.map(e => e.slice(1)) }];
+const videoFilter = [{ name: 'Videos', extensions: tags.VIDEO.map(e => e.slice(1)) }];
 
 ipcMain.handle('library', scan);
 ipcMain.handle('rescan', push);
@@ -86,6 +88,7 @@ ipcMain.handle('chooseFolder', async () => {
 ipcMain.handle('pickSongs', async () => pick({ title: 'Open songs', defaultPath: config.root, filters: songFilter, properties: ['openFile', 'multiSelections'] }));
 ipcMain.handle('pickSongFolder', async () => { const r = await pick({ title: 'Open a folder', defaultPath: config.root, properties: ['openDirectory'] }); return r && expand(r); });
 ipcMain.handle('pickImage', async () => (await pick({ title: 'Pick a picture', defaultPath: app.getPath('pictures'), filters: imageFilter, properties: ['openFile'] }))?.[0] ?? null);
+ipcMain.handle('pickVideo', async () => (await pick({ title: 'Pick a short video', defaultPath: app.getPath('videos'), filters: videoFilter, properties: ['openFile'] }))?.[0] ?? null);
 ipcMain.handle('expand', (_, paths) => expand(paths));
 ipcMain.handle('readTags', (_, file) => { try { return tags.read(file); } catch (e) { return { error: String(e.message || e) }; } });
 const reason = e => ['EPERM', 'EACCES', 'EBUSY'].includes(e.code) ? 'Windows says this file is read-only or in use' : e.code === 'ENOENT' ? "This file isn't there any more" : String(e.message || e);
@@ -115,6 +118,8 @@ ipcMain.handle('openFormatter', (_, paths) => openFormatter(paths));
 ipcMain.handle('waitingSongs', () => waiting.splice(0));
 ipcMain.handle('closeFormatter', () => tagWin?.close());
 ipcMain.handle('setBackground', async (_, file) => { if (tags.isImage(file)) await fs.promises.copyFile(file, data('background')); });
+ipcMain.handle('setVideo', async (_, file) => { if (tags.isVideo(file)) await fs.promises.copyFile(file, data('video')); });
+ipcMain.handle('version', () => app.getVersion());
 ipcMain.on('unsaved', (_, n) => { unsaved = n; });
 
 /* ---------- window ---------- */
@@ -133,6 +138,8 @@ function createWindow() {
   });
   win.once('ready-to-show', () => { if (config.maximized) win.maximize(); win.show(); });
   guard(win);
+  // moving backgrounds rest while nobody can see them
+  for (const [event, seen] of [['minimize', false], ['hide', false], ['restore', true], ['show', true]]) win.on(event, () => win.webContents.send('seen', seen));
   win.on('close', e => {
     if (tagWin) { if (!mayClose(tagWin)) return e.preventDefault(); tagWin.destroy(); }
     config.maximized = win.isMaximized(); config.bounds = win.getNormalBounds(); saveConfig();
