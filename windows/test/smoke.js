@@ -140,6 +140,7 @@ const until = async (what, fn, ms = 15000) => { const end = Date.now() + ms; for
   await until('sound', () => page.evaluate(() => player.time > 0.3));
   await app.close();
   app = await launch(); page = await app.firstWindow(); listen();
+  await page.waitForFunction(() => document.readyState === 'complete');
   await until('resume', () => page.evaluate(() => !!player.track && player.path.includes('onion-tears') && !player.playing));
   if (runs('player')) assert.equal(await page.evaluate(() => prefs.theme), 'glass');
   await app.close();
