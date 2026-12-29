@@ -1,0 +1,70 @@
+name: Build Windows app
+
+on:
+  push:
+    paths:
+      - 'windows/**'
+      - '.github/workflows/build-exe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: exe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: windows
+        shell: bash
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+
+      - run: npm ci
+
+      - name: Build the installer
+        run: |
+          npm version "1.0.$BUILD_NUMBER" --no-git-tag-version
+          npm run dist
+          cat dist/latest.yml
+
+      # Clicks through the built app on real Windows, both halves at the same time
+      - name: Smoke test
+        run: |
+          export RSMP3_EXE="$PWD/dist/win-unpacked/RSMP3.exe"
+          node test/smoke.js player & a=$!
+          node test/smoke.js formatter & b=$!
+          wait $a && wait $b
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rsmp3-windows-build-${{ github.run_number }}
+          path: |
+            windows/dist/RSMP3-Setup.exe
+            windows/dist/latest.yml
+
+      # main also publishes the installer at a fixed link, which the app's updater reads too:
+      # https://github.com/<owner>/<repo>/releases/download/windows-latest/RSMP3-Setup.exe
+      - name: Publish windows-latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete windows-latest --yes --cleanup-tag || true
+          gh release create windows-latest dist/RSMP3-Setup.exe dist/latest.yml \
+            --title "RSMP3 for Windows (build $BUILD_NUMBER)" \
+            --notes "Windows build $BUILD_NUMBER, from $GITHUB_SHA." \
+            --prerelease --target "$GITHUB_SHA"

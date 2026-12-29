@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, net, protocol, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -13,7 +13,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'rsmp3', privileges: { standard:
 
 const UI = path.join(__dirname, 'ui');
 const data = name => path.join(app.getPath('userData'), name);
-let win, library, config = {}, watcher, scanTimer, scanning = null, unsaved = 0;
+let win, tagWin, library, config = {}, watcher, scanTimer, scanning = null, unsaved = 0, waiting = [], current = { playlists: [], tracks: {} };
 
 const saveConfig = () => fs.writeFileSync(data('config.json'), JSON.stringify(config));
 
@@ -42,7 +42,7 @@ async function scan() {
   if (!config.root) return { root: null, playlists: [], tracks: {} };
   if (scanning) await scanning;
   scanning = library.scan(config.root);
-  try { return await scanning; } finally { scanning = null; }
+  try { return current = await scanning; } finally { scanning = null; }
 }
 async function push() { const lib = await scan(); if (win && !win.isDestroyed()) win.webContents.send('library', lib); }
 function watch() {
@@ -71,7 +71,7 @@ async function expand(paths) {
   for (const p of paths) await visit(p, 0);
   return [...new Set(out)];
 }
-const pick = async options => { const r = await dialog.showOpenDialog(win, options); return r.canceled ? null : r.filePaths; };
+const pick = async options => { const r = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || win, options); return r.canceled ? null : r.filePaths; };
 const songFilter = [{ name: 'Songs', extensions: tags.AUDIO.map(e => e.slice(1)) }];
 const imageFilter = [{ name: 'Pictures', extensions: tags.IMAGE.map(e => e.slice(1)) }];
 
@@ -88,27 +88,73 @@ ipcMain.handle('pickSongFolder', async () => { const r = await pick({ title: 'Op
 ipcMain.handle('pickImage', async () => (await pick({ title: 'Pick a picture', defaultPath: app.getPath('pictures'), filters: imageFilter, properties: ['openFile'] }))?.[0] ?? null);
 ipcMain.handle('expand', (_, paths) => expand(paths));
 ipcMain.handle('readTags', (_, file) => { try { return tags.read(file); } catch (e) { return { error: String(e.message || e) }; } });
-ipcMain.handle('writeTags', async (_, file, changes) => { try { await tags.write(file, changes); return null; } catch (e) { return e.code === 'EPERM' || e.code === 'EACCES' ? 'Windows says this file is read-only or in use' : String(e.message || e); } });
+const reason = e => ['EPERM', 'EACCES', 'EBUSY'].includes(e.code) ? 'Windows says this file is read-only or in use' : e.code === 'ENOENT' ? "This file isn't there any more" : String(e.message || e);
+/** Renames the song if needed, writes its tags, and returns where it is now. */
+ipcMain.handle('saveSong', async (_, file, name, changes) => {
+  let now = file;
+  try {
+    now = await tags.rename(file, name);
+    if (now !== file) win?.webContents.send('moved', file, now);
+    if (Object.keys(changes).length) await tags.write(now, changes);
+    return { path: now };
+  } catch (e) { return { path: now, error: reason(e) }; }
+});
+ipcMain.handle('playlists', async () => {
+  const l = await scan();
+  return l.playlists.map(p => ({ id: p.id, name: p.name, count: p.tracks.length, root: p.id === l.root, cover: p.cover, coverSong: p.tracks.find(t => l.tracks[t].hasCover) || null }));
+});
+ipcMain.handle('moveSong', async (_, file, playlist) => {
+  try {
+    if (!current.playlists.some(p => p.id === playlist)) throw new Error('That playlist is gone');
+    const now = await tags.move(file, playlist);
+    if (now !== file) win?.webContents.send('moved', file, now);
+    return { path: now };
+  } catch (e) { return { path: file, error: reason(e) }; }
+});
+ipcMain.handle('openFormatter', (_, paths) => openFormatter(paths));
+ipcMain.handle('waitingSongs', () => waiting.splice(0));
+ipcMain.handle('closeFormatter', () => tagWin?.close());
 ipcMain.handle('setBackground', async (_, file) => { if (tags.isImage(file)) await fs.promises.copyFile(file, data('background')); });
 ipcMain.on('unsaved', (_, n) => { unsaved = n; });
 
 /* ---------- window ---------- */
+const prefs = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' });
+/** Pages never open other pages, and a file dropped in the wrong place must not replace the app. */
+function guard(w) {
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-navigate', e => e.preventDefault());
+}
 function createWindow() {
   win = new BrowserWindow({
     width: 1100, height: 760, minWidth: 420, minHeight: 560, ...config.bounds, show: false,
     backgroundColor: '#000000', title: 'RSMP3', icon: path.join(UI, 'icon.png'),
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 36 },
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
+    webPreferences: prefs()
   });
   win.once('ready-to-show', () => { if (config.maximized) win.maximize(); win.show(); });
-  win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', e => e.preventDefault()); // a file dropped in the wrong place must not replace the app
+  guard(win);
   win.on('close', e => {
-    if (unsaved && dialog.showMessageBoxSync(win, { type: 'warning', message: `You have unsaved tag changes in ${unsaved} ${unsaved === 1 ? 'song' : 'songs'}.`, buttons: ['Go back', 'Close without saving'], defaultId: 0, cancelId: 0 }) === 0) return e.preventDefault();
+    if (tagWin) { if (!mayClose(tagWin)) return e.preventDefault(); tagWin.destroy(); }
     config.maximized = win.isMaximized(); config.bounds = win.getNormalBounds(); saveConfig();
   });
   win.loadURL('rsmp3://app/index.html');
 }
+
+/** The formatter is its own small window, like Ear Tag. */
+function openFormatter(paths) {
+  waiting.push(...(paths || []));
+  if (tagWin) { if (tagWin.isMinimized()) tagWin.restore(); tagWin.focus(); return tagWin.webContents.send('songs', waiting.splice(0)); }
+  tagWin = new BrowserWindow({
+    width: 380, height: 700, minWidth: 340, minHeight: 480, ...config.formatter, show: false, frame: false,
+    backgroundColor: '#222226', title: 'Formatter', icon: path.join(UI, 'icon.png'), webPreferences: prefs()
+  });
+  tagWin.once('ready-to-show', () => tagWin.show());
+  guard(tagWin);
+  tagWin.on('close', e => { if (!mayClose(tagWin)) return e.preventDefault(); config.formatter = tagWin.getNormalBounds(); saveConfig(); });
+  tagWin.on('closed', () => { tagWin = null; unsaved = 0; });
+  tagWin.loadURL('rsmp3://app/formatter.html');
+}
+const mayClose = w => !unsaved || dialog.showMessageBoxSync(w, { type: 'warning', message: `You have unsaved changes in ${unsaved} ${unsaved === 1 ? 'song' : 'songs'}.`, buttons: ['Go back', 'Close without saving'], defaultId: 0, cancelId: 0 }) === 1;
 
 /** Looks for a new version at start, downloads it quietly and installs it when the app closes. */
 function checkUpdates() {

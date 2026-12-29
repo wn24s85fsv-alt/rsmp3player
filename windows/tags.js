@@ -89,6 +89,39 @@ async function write(file, changes) {
   }
 }
 
+const exists = p => fs.promises.access(p).then(() => true, () => false);
+
+/** Gives the file itself a new name (without the ending). */
+async function rename(file, name) {
+  const ext = path.extname(file);
+  // Windows doesn't allow these in names, nor a dot or space at the end
+  let clean = String(name).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').trim().replace(/^\.+|[. ]+$/g, '');
+  if (clean.toLowerCase().endsWith(ext.toLowerCase())) clean = clean.slice(0, -ext.length);
+  if (!clean) throw new Error('Type a file name first');
+  if (clean === path.basename(file, ext)) return file;
+  const to = path.join(path.dirname(file), clean + ext);
+  if (to.toLowerCase() !== file.toLowerCase() && await exists(to)) throw new Error(`There is already a file called ${clean + ext}`);
+  await replace(file, to);
+  return to;
+}
+
+/** Moves a song into a playlist's folder. A song with the same name there is never replaced. */
+async function move(file, folder) {
+  if (!isAudio(file)) throw new Error('Not a song');
+  if (path.resolve(path.dirname(file)) === path.resolve(folder)) return file;
+  const ext = path.extname(file), base = path.basename(file, ext);
+  let to = path.join(folder, base + ext);
+  for (let i = 2; await exists(to); i++) to = path.join(folder, `${base} ${i}${ext}`);
+  try { await replace(file, to); } catch (e) {
+    if (e.code !== 'EXDEV') throw e;
+    // another drive: copy under a hidden name first, so a half-copied song never shows up
+    const tmp = path.join(folder, `.rsmp3-${process.pid}-${Date.now()}${ext}`);
+    try { await fs.promises.copyFile(file, tmp); await replace(tmp, to); } finally { await fs.promises.rm(tmp, { force: true }).catch(() => {}); }
+    await fs.promises.unlink(file);
+  }
+  return to;
+}
+
 /** Windows can refuse for a moment while a virus scanner looks at the file. */
 async function replace(from, to) {
   for (let i = 0; ; i++) {
@@ -99,4 +132,4 @@ async function replace(from, to) {
   }
 }
 
-module.exports = { AUDIO, IMAGE, FIELDS, isAudio, isImage, read, cover, write };
+module.exports = { AUDIO, IMAGE, FIELDS, isAudio, isImage, read, cover, write, rename, move };

@@ -1,0 +1,18 @@
+# RSMP3 for Windows
+
+Electron app in plain HTML/CSS/JS (no framework, no build step for the UI). A simple player like the Quest one:
+no games, and settings are only themes, EQ and crossfade (the owner's request).
+
+- `main.js`: windows, dialogs, the `rsmp3://app/` pages (songs and covers are served from there), updater.
+- `library.js`: every folder with songs in the music folder is a playlist, a picture in it is the cover.
+  `Inbox` and `RSFormat` are ignored. Tags are cached in `library.json`.
+- `tags.js`: read and write tags (node-taglib-sharp), rename and move songs. Writes go to a copy that replaces the song.
+- `ui/player.js`: two decks → crossfade → EQ → limiter. `ui/app.js`: the main window's screens.
+- `ui/formatter.*`: the formatter is its own window that looks 1:1 like Ear Tag (Linux), with the iPhone
+  formatter's fields (file name, title, artist, album) and buttons (save & next, artist & album to all songs,
+  add saved songs to a playlist). It doesn't use the app's themes.
+
+Run: `npm install && npm start`. Test: `npm test` (tags test needs ffmpeg).
+Build: `.github/workflows/build-exe.yml` on pushes that touch `windows/`. Pushes to `main` publish
+`releases/download/windows-latest/RSMP3-Setup.exe`; installed apps update themselves from there (checked at
+start, installed when the app closes). The installer isn't code-signed, so Windows SmartScreen warns once.

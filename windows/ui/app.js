@@ -1,5 +1,5 @@
 'use strict';
-/* Screens: home, playlist, search, settings, formatter, the player bar and the big player. */
+/* Screens: home, playlist, search, settings, the player bar and the big player. */
 
 const app = $('#app');
 const background = h('div.bg', h('i'), h('i'), h('i'));
@@ -62,7 +62,7 @@ searchBox.oninput = () => { query = searchBox.value; page = { name: query.trim()
 const title = h('div.grow.serif.hello');
 const backBtn = round('left', 'Back', goBack);
 head.append(backBtn, title, h('label.find.surface', icon('search'), searchBox),
-  round('tag', 'Formatter', () => go('tagger'), '.surface'), round('folder', 'Music folder', chooseFolder, '.surface'), round('gear', 'Settings', () => go('settings'), '.surface'));
+  round('tag', 'Formatter', () => pc.openFormatter([]), '.surface'), round('folder', 'Music folder', chooseFolder, '.surface'), round('gear', 'Settings', () => go('settings'), '.surface'));
 
 async function chooseFolder() {
   const old = page.name;
@@ -76,8 +76,6 @@ function draw() {
   backBtn.hidden = page.name === 'home';
   if (searchBox.value !== query) searchBox.value = query;
   view.className = 'view scroll ' + page.name;
-  tagger.root = null;
-  if (page.name === 'tagger') { const root = h('div.tagger'); view.replaceChildren(root); tagger.root = root; return tagger.draw(); }
   view.replaceChildren(...[({ home, playlist, search, settings }[page.name])()].flat());
   marks();
 }
@@ -94,7 +92,7 @@ function row(path, listId, n) {
   const el = h('div.track', { 'data-path': path, ondblclick: () => player.start(path, listId) },
     h('button.num', { 'aria-label': 'Play ' + t.title, onclick: () => player.path === path ? player.toggle() : player.start(path, listId) }, h('span', n), icon('play'), icon('pause')),
     art(trackCover(t), '.s'), h('div.grow', h('div.clip.bold', t.title), h('div.clip.dim.foot', t.artist || 'Unknown artist')),
-    h('button.icon.edit', { 'aria-label': 'Edit tags', title: 'Edit tags', onclick: () => { go('tagger'); tagger.open([path]); } }, icon('pencil')),
+    h('button.icon.edit', { 'aria-label': 'Edit tags', title: 'Edit tags', onclick: () => pc.openFormatter([path]) }, icon('pencil')),
     h('button.icon.fav', { 'aria-label': 'Favourite', title: 'Favourite', onclick: () => player.fav(path) }, icon('heart')),
     h('span.dim.foot.time', t.seconds ? mmss(t.seconds) : ''));
   return el;
@@ -106,7 +104,7 @@ function playlist() {
   return [h('div.pl-head', l.fav ? h('div.art.favs', icon('heart')) : art(listCover(l)), h('div.grow', h('h1.clip', l.name), h('p.dim', `${songs(paths.length)}, ${Math.max(1, Math.round(total / 60))} min`),
     h('div.pl-btns', h('button.main', { disabled: !paths.length, onclick: () => player.start(paths[0], l.id, false) }, icon('play'), 'Play'),
       h('button.main.surface', { disabled: !paths.length, onclick: () => player.start(null, l.id, true) }, icon('shuffle'), 'Shuffle'),
-      h('button.main.surface', { disabled: !paths.length, onclick: () => { go('tagger'); tagger.open(paths); } }, icon('tag'), 'Edit tags')))),
+      h('button.main.surface', { disabled: !paths.length, onclick: () => pc.openFormatter(paths) }, icon('tag'), 'Edit tags')))),
   h('div', paths.map((p, i) => row(p, l.id, i + 1)))];
 }
 function search() {
@@ -207,28 +205,24 @@ function marks() {
 
 on('track', drawTrack); on('state', marks); on('time', drawTime); on('volume', () => volumes.forEach(f => f()));
 on('fav', () => page.name === 'home' || page.arg === FAVS ? draw() : marks());
-on('library', () => { if (page.name !== 'tagger' && page.name !== 'settings') draw(); });
+on('library', () => { if (page.name !== 'settings') draw(); });
 
 /* ---------- keyboard and dropped files ---------- */
 addEventListener('keydown', e => {
-  if (e.ctrlKey && e.key.toLowerCase() === 's' && page.name === 'tagger') { e.preventDefault(); return tagger.save(); }
   if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); big.classList.remove('open'); return searchBox.focus(); }
   if (e.key === 'Escape') { if (big.classList.contains('open')) return big.classList.remove('open'); document.activeElement?.blur?.(); if (page.name !== 'home') goBack(); return; }
-  if (page.name === 'tagger' && (e.key === 'PageDown' || e.key === 'PageUp')) { e.preventDefault(); return tagger.step(e.key === 'PageDown' ? 1 : -1); }
   if (e.target.matches('input, textarea') || e.ctrlKey || e.altKey || e.metaKey) return;
   const act = { ' ': () => player.toggle(), ArrowRight: () => player.seek(player.time + 5), ArrowLeft: () => player.seek(player.time - 5), ArrowUp: () => player.volume(prefs.volume + 0.05), ArrowDown: () => player.volume(prefs.volume - 0.05), n: () => player.next(), p: () => player.previous(), m: () => player.mute(), s: () => player.shuffle(), r: () => player.repeat() }[e.key];
   if (act) { e.preventDefault(); act(); }
 });
 addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
-addEventListener('drop', async e => {
+addEventListener('drop', e => {
   e.preventDefault();
   const paths = [...e.dataTransfer.files].map(f => pc.pathOf(f)).filter(Boolean);
-  if (!paths.length) return;
-  if (page.name === 'tagger' && tagger.sel.size && paths.length === 1 && /\.(jpe?g|png|webp|gif|bmp)$/i.test(paths[0])) { tagger.edit('cover', paths[0]); return tagger.draw(); }
-  if (page.name !== 'tagger') go('tagger');
-  tagger.open(paths);
+  if (paths.length) pc.openFormatter(paths);
 });
 
+pc.onMoved((from, to) => lib.moved(from, to));
 pc.onLibrary(l => { loading = false; lib.set(l); });
 pc.onUpdate(v => toast(`Update ${v} is ready. It installs when you close the app.`));
 applyTheme(); draw();

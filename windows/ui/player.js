@@ -5,8 +5,20 @@ const FAVS = '::favs';
 const lib = {
   root: null, playlists: [], tracks: {},
   set(data) {
+    // a song that was deleted while it plays keeps its title
+    if (player.path && !data.tracks[player.path] && this.tracks[player.path]) data.tracks[player.path] = this.tracks[player.path];
     Object.assign(this, data);
     emit('library');
+  },
+  /** A song got a new name or folder: everything that points at it follows. */
+  moved(from, to) {
+    const swap = p => p === from ? to : p;
+    if (this.tracks[from]) { this.tracks[to] = { ...this.tracks[from], path: to }; delete this.tracks[from]; }
+    for (const l of this.playlists) l.tracks = l.tracks.map(swap);
+    prefs.favs = prefs.favs.map(swap); prefs.save();
+    player.order = player.order.map(swap); player.path = swap(player.path);
+    if (player.ready) player.ready.path = swap(player.ready.path);
+    player.remember(); emit('library');
   },
   list(id) {
     if (id === FAVS) return { id, name: 'favourites', fav: true, cover: null, tracks: prefs.favs.filter(p => this.tracks[p]) };
