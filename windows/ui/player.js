@@ -28,7 +28,8 @@ const lib = {
 const fileURL = p => 'file?p=' + encodeURIComponent(p);
 /** The picture inside the song. mtime makes a changed cover load again. */
 const coverURL = t => t?.hasCover ? `cover?p=${encodeURIComponent(t.path)}&v=${t.mtime}` : null;
-const listCover = l => l.cover ? fileURL(l.cover) : coverURL(lib.tracks[l.tracks.find(p => lib.tracks[p]?.hasCover)]);
+/** Like on the iPhone: only the picture in the playlist's folder, never a song's cover. */
+const listCover = l => l.cover ? fileURL(l.cover) : null;
 const trackCover = t => {
   if (!t) return null;
   const l = lib.playlists.find(x => x.tracks.includes(t.path));

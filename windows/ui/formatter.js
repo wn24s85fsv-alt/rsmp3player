@@ -121,7 +121,7 @@ async function askPlaylist() {
   const list = playlists.filter(p => !p.root);
   dialog(h('h2', 'Add to playlist'), h('p', !list.length ? 'No playlists yet. Pick your music folder in RSMP3 and put a folder with songs in it.' : `Where should your ${count(n, 'saved song', n + ' saved songs')} go? ${count(n, 'It moves', 'They move')} into that playlist's folder.`),
     close => h('div.pls', list.map(p => {
-      const src = p.cover ? fileURL(p.cover) : p.coverSong ? 'cover?p=' + encodeURIComponent(p.coverSong) : null;
+      const src = p.cover ? fileURL(p.cover) : null;
       return h('button.pl', { onclick: () => { close(); addTo(p); } }, h('i', src ? h('img', { src, alt: '' }) : icon('note')), h('div', h('b.clip', p.name), h('span', p.count + ' ' + count(p.count, 'song', 'songs'))));
     })), close => h('button.btn', { onclick: close }, 'Cancel'));
 }
@@ -190,7 +190,7 @@ addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffec
 addEventListener('drop', e => {
   e.preventDefault();
   const paths = [...e.dataTransfer.files].map(f => pc.pathOf(f)).filter(Boolean);
-  if (cur && paths.length === 1 && /\.(jpe?g|png|webp|gif|bmp)$/i.test(paths[0])) { edit('cover', paths[0]); draw(); } else open(paths);
+  if (cur && paths.length === 1 && /\.(jpe?g|jfif|png|webp|gif|bmp)$/i.test(paths[0])) { edit('cover', paths[0]); draw(); } else open(paths);
 });
 
 pc.onSongs(open);

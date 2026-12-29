@@ -7,7 +7,7 @@ const { File, Picture, PictureType, ByteVector, Id3v2Settings, TagTypes } = requ
 Id3v2Settings.useNumericGenres = false;
 
 const AUDIO = ['.mp3', '.m4a', '.aac', '.flac', '.ogg', '.opus', '.wav'];
-const IMAGE = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
+const IMAGE = ['.jpg', '.jpeg', '.jfif', '.png', '.webp', '.gif', '.bmp'];
 const VIDEO = ['.mp4', '.m4v', '.mov', '.webm'];
 const isVideo = p => VIDEO.includes(path.extname(p).toLowerCase());
 const isAudio = p => AUDIO.includes(path.extname(p).toLowerCase());
