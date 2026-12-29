@@ -13,6 +13,12 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "9.0", date: "Dec 29, 2026",
+            new: [],
+            changed: ["All 14 exclusive glass colours and all intro styles are free now (Settings › Themes)",
+                      "The diary moved to Settings › Diary. Your entries stay"],
+            removed: ["The whole games screen: every game, coins, levels and XP, shop, VIP, missions, pet, boss fights, stocks, bank, lotto, real estate, crypto, rivals and heists. All saved progress on this device is deleted",
+                      "Sync, because it only synced the games. The Quest app keeps its games and its save"]),
         ChangelogEntry(version: "8.4", date: "Dec 24, 2026",
             new: ["Formatter: pink Add to playlist button. Pick a playlist and every song you saved moves there in one tap, with its lyrics and animated cover. Songs you haven't saved stay in RSFormat"]),
         ChangelogEntry(version: "8.3", date: "Dec 23, 2026",

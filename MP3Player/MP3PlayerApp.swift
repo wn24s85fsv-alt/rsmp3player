@@ -9,6 +9,7 @@ struct MP3PlayerApp: App {
     @StateObject private var updater = Updater()
 
     init() {
+        GamesRemoval.runOnce()
         let player = Player()
         _player = StateObject(wrappedValue: player)
         let equalizer = EqualizerStore(node: player.eqNode)

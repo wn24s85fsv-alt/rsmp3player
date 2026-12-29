@@ -51,6 +51,25 @@ extension View {
     }
 }
 
+/// Text styles of the intro (Settings › Themes › Intro).
+enum IntroStyle: String, CaseIterable, Identifiable {
+    case classic = "intro.classic", rounded = "intro.rounded", mono = "intro.mono"
+    case bold = "intro.bold", gold = "intro.gold", rainbow = "intro.rainbow"
+
+    static let key = "introStyle"
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .classic: return "Classic"
+        case .rounded: return "Rounded"
+        case .mono: return "Typewriter"
+        case .bold: return "Bold"
+        case .gold: return "Golden"
+        case .rainbow: return "Rainbow"
+        }
+    }
+}
+
 /// "welcome back." intro: blurred app behind, text fades in and out, then the app appears.
 struct WelcomeOverlay: View {
     @Binding var isShowing: Bool
@@ -61,27 +80,27 @@ struct WelcomeOverlay: View {
     @State private var cover: UIImage?
     @State private var coverOpacity = 0.0
 
-    private var introID: String? { Economy.shared.equipped(.intro) }
+    @AppStorage(IntroStyle.key) private var intro = IntroStyle.classic
 
     private var introFont: Font {
-        switch introID {
-        case "intro.rounded"?: return .system(size: 36, weight: .light, design: .rounded)
-        case "intro.mono"?: return .system(size: 30, weight: .regular, design: .monospaced)
-        case "intro.bold"?: return .system(size: 38, weight: .black, design: .default)
-        case "intro.gold"?: return .system(size: 36, weight: .semibold, design: .serif)
-        case "intro.rainbow"?: return .system(size: 38, weight: .heavy, design: .rounded)
-        default: return .system(size: 34, weight: .light, design: .serif)
+        switch intro {
+        case .rounded: return .system(size: 36, weight: .light, design: .rounded)
+        case .mono: return .system(size: 30, weight: .regular, design: .monospaced)
+        case .bold: return .system(size: 38, weight: .black, design: .default)
+        case .gold: return .system(size: 36, weight: .semibold, design: .serif)
+        case .rainbow: return .system(size: 38, weight: .heavy, design: .rounded)
+        case .classic: return .system(size: 34, weight: .light, design: .serif)
         }
     }
 
-    private var introItalic: Bool { introID == nil || introID == "intro.gold" }
+    private var introItalic: Bool { intro == .classic || intro == .gold }
 
     private var introStyle: AnyShapeStyle {
-        switch introID {
-        case "intro.gold"?:
+        switch intro {
+        case .gold:
             return AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.9, blue: 0.5), Color(red: 0.8, green: 0.55, blue: 0.1)],
                                                 startPoint: .top, endPoint: .bottom))
-        case "intro.rainbow"?:
+        case .rainbow:
             return AnyShapeStyle(LinearGradient(colors: [.red, .orange, .yellow, .green, .blue, .purple],
                                                 startPoint: .leading, endPoint: .trailing))
         default:

@@ -49,15 +49,9 @@ final class DiaryStore: ObservableObject {
         var e = entry
         e.edited = Date()
         if let i = entries.firstIndex(where: { $0.id == e.id }) {
-            let newPins = e.songs.filter { s in !entries[i].songs.contains { $0.id == s.id } }.count
             entries[i] = e
-            if newPins > 0 { Economy.shared.count("pinnedSongs", by: Double(newPins)) }
         } else {
             entries.append(e)
-            Economy.shared.count("diaryEntries")
-            if !e.songs.isEmpty { Economy.shared.count("pinnedSongs", by: Double(e.songs.count)) }
-            let wroteToday = entries.filter { Calendar.current.isDateInToday($0.edited) }.count > 1
-            Economy.shared.addXP(wroteToday ? 5 : 25, "Diary")
         }
         entries.sort { $0.date > $1.date }
         persist()
@@ -175,8 +169,7 @@ struct DiaryView: View {
                         .buttonStyle(PlopButtonStyle())
                     }
                 }
-                SecretKey(spot: .diary)
-                    .padding(.bottom, 100)
+                .padding(.bottom, 100)
             }
         }
         .padding(.horizontal, 16)
