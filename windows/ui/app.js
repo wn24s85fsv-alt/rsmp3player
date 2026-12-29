@@ -2,23 +2,25 @@
 /* Screens: home, playlist, search, settings, the player bar and the big player. */
 
 const app = $('#app');
-const background = h('div.bg', h('i'), h('i'), h('i'));
+const background = h('div.bg', h('i'), h('i'), h('i'), scenes.el);
 const head = h('header.top'), view = h('main.view.scroll'), bar = h('footer.bar.surface', { hidden: true }), big = h('section.np', { 'aria-label': 'Player' });
 app.append(background, head, view, clawd.strip, bar, big);
+let version = '';
 let page = { name: 'home' }, query = '', loading = true;
 
 /* ---------- theme ---------- */
 const TINTS = { Coral: '#CF6B55', Rose: '#E84393', Crimson: '#C0392B', Peach: '#FAB1A0', Gold: '#F1C40F', Lime: '#A3CB38', Forest: '#27AE60', Mint: '#1ABC9C', Ice: '#74B9FF', Ocean: '#2E86DE', Violet: '#8E44AD', Lavender: '#A29BFE', Midnight: '#2C3E50', Silver: '#B2BEC3' };
 let coverTint = null, photo = Date.now();
 function applyTheme() {
-  const glass = prefs.theme === 'glass' || prefs.theme === 'image', pet = prefs.theme === 'clawd', t = prefs.theme === 'glass' ? (prefs.autoGlass && coverTint) || prefs.tint : null;
+  const scene = prefs.theme === 'aurora' || prefs.theme === 'video', glass = scene || prefs.theme === 'glass' || prefs.theme === 'image', pet = prefs.theme === 'clawd', t = prefs.theme === 'glass' ? (prefs.autoGlass && coverTint) || prefs.tint : null;
   app.classList.toggle('glass', glass); app.classList.toggle('clawd-look', pet); app.classList.toggle('image', prefs.theme === 'image');
+  app.classList.toggle('scene', scene); app.classList.toggle('aurora', prefs.theme === 'aurora');
   const set = (k, v) => v ? app.style.setProperty(k, v) : app.style.removeProperty(k);
   set('--b1', t); set('--b2', t && `color-mix(in srgb, ${t} 60%, #000)`); set('--b3', t && `color-mix(in srgb, ${t} 85%, #000)`);
-  set('--surface', pet ? '#2f2d29' : !glass ? null : t ? `color-mix(in srgb, ${t} 34%, rgba(255,255,255,.12))` : 'rgba(255,255,255,.13)');
+  set('--surface', pet ? '#2f2d29' : !glass ? null : prefs.theme === 'aurora' ? 'rgba(150,235,225,.12)' : t ? `color-mix(in srgb, ${t} 34%, rgba(255,255,255,.12))` : 'rgba(255,255,255,.13)');
   set('--surface-line', glass ? 'rgba(255,255,255,.2)' : null);
   set('--photo', prefs.theme === 'image' ? `url("background?v=${photo}")` : null);
-  clawd.show(pet);
+  clawd.show(pet); scenes.show(prefs.theme);
 }
 /** The main colour of the playing cover, for "Color from cover". */
 let tintFor = null;
@@ -132,15 +134,23 @@ function settings() {
   const signed = g => (g > 0 ? '+' : '') + g;
 
   const theme = card('palette', 'Themes',
-    h('div.chips', Object.entries({ oled: 'OLED', glass: 'Liquid Glass', image: 'Image', clawd: 'Clawd' }).map(([id, n]) => h('button.chip' + (prefs.theme === id ? '.on' : ''), { onclick: () => id === 'image' && !prefs.photo ? pickPhoto() : (prefs.theme = id, save(true)) }, n))),
+    h('div.chips', Object.entries({ oled: 'OLED', glass: 'Liquid Glass', image: 'Image', video: 'Video', aurora: 'Northern Lights', clawd: 'Clawd' }).map(([id, n]) => h('button.chip' + (prefs.theme === id ? '.on' : ''), { onclick: () => id === 'image' && !prefs.photo ? pickPhoto() : id === 'video' && !prefs.video ? pickVideo() : (prefs.theme = id, save(true)) }, n))),
     prefs.theme === 'glass' && h('div.sw', h('button.none' + (!prefs.tint && !prefs.autoGlass ? '.on' : ''), { 'aria-label': 'No colour', title: 'No colour', onclick: () => { prefs.tint = null; prefs.autoGlass = false; save(true); } }),
       Object.entries(TINTS).map(([n, t]) => h('button' + (prefs.tint === t && !prefs.autoGlass ? '.on' : ''), { 'aria-label': n, title: n, style: 'background:' + t, onclick: () => { prefs.tint = t; prefs.autoGlass = false; save(true); } }))),
     prefs.theme === 'glass' && line('Colour from cover', toggle('Colour from cover', prefs.autoGlass, v => { prefs.autoGlass = v; save(true); })),
-    prefs.theme === 'image' && h('button.main.surface', { onclick: pickPhoto }, 'Choose another picture'));
+    prefs.theme === 'image' && h('button.main.surface', { onclick: pickPhoto }, 'Choose another picture'),
+    prefs.theme === 'video' && h('button.main.surface', { onclick: pickVideo }, 'Choose another video'));
   async function pickPhoto() {
     const p = await pc.pickImage();
     if (!p) return;
     await pc.setBackground(p); photo = Date.now(); prefs.photo = true; prefs.theme = 'image'; save(true);
+  }
+
+  async function pickVideo() {
+    const p = await pc.pickVideo();
+    if (!p) return;
+    try { await scenes.setVideo(p); } catch (e) { return toast(e.message); }
+    prefs.video = true; prefs.theme = 'video'; save(true);
   }
 
   const cols = EQ_FREQ.map((f, i) => {
@@ -156,7 +166,7 @@ function settings() {
   const fade = card('cross', 'Crossfade', slide('Duration', 0, 15, 1, prefs.fade, v => v < 1 ? 'Off' : v + ' s', v => { prefs.fade = v; }),
     slide('Next song starts at', 0, 1, 0.05, prefs.fadeStart, v => Math.round(v * 100) + ' %', v => { prefs.fadeStart = v; }),
     line('Smooth curve', toggle('Smooth curve', prefs.fadeSmooth, v => { prefs.fadeSmooth = v; save(); })));
-  return h('div.cards', theme, eq, fade);
+  return h('div.cards', theme, eq, fade, h('p.dim.foot.version', version && 'Version ' + version));
 }
 
 /* ---------- player bar and big player ---------- */
@@ -234,5 +244,6 @@ addEventListener('drop', e => {
 pc.onMoved((from, to) => lib.moved(from, to));
 pc.onLibrary(l => { loading = false; lib.set(l); });
 pc.onUpdate(drawUpdate); pc.update().then(drawUpdate);
+pc.version().then(v => { version = v; });
 applyTheme(); draw();
 pc.library().then(l => { loading = false; lib.set(l); volumes.forEach(f => f()); });

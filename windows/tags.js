@@ -8,6 +8,8 @@ Id3v2Settings.useNumericGenres = false;
 
 const AUDIO = ['.mp3', '.m4a', '.aac', '.flac', '.ogg', '.opus', '.wav'];
 const IMAGE = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
+const VIDEO = ['.mp4', '.m4v', '.mov', '.webm'];
+const isVideo = p => VIDEO.includes(path.extname(p).toLowerCase());
 const isAudio = p => AUDIO.includes(path.extname(p).toLowerCase());
 const isImage = p => IMAGE.includes(path.extname(p).toLowerCase());
 
@@ -132,4 +134,4 @@ async function replace(from, to) {
   }
 }
 
-module.exports = { AUDIO, IMAGE, FIELDS, isAudio, isImage, read, cover, write, rename, move };
+module.exports = { AUDIO, IMAGE, VIDEO, FIELDS, isAudio, isImage, isVideo, read, cover, write, rename, move };

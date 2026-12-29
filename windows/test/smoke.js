@@ -18,8 +18,8 @@ const until = async (what, fn, ms = 15000) => { const end = Date.now() + ms; for
   }
   fs.copyFileSync(icon, path.join(music, 'döner nights', 'cover.png'));
   const env = { ...process.env, RSMP3_DATA: path.join(tmp, 'data') };
-  const exe = process.env.RSMP3_EXE;
-  const launch = () => _electron.launch(exe ? { executablePath: exe, env } : { args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), path.join(__dirname, '..')], executablePath: require('electron'), env });
+  const exe = process.env.RSMP3_EXE, gpu = ['--enable-unsafe-swiftshader']; // the northern lights need WebGL, test machines have no graphics card
+  const launch = () => _electron.launch(exe ? { executablePath: exe, args: gpu, env } : { args: [...gpu, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), path.join(__dirname, '..')], executablePath: require('electron'), env });
   let app = await launch(), page = await app.firstWindow();
   const problems = [];
   const listen = () => { page.on('pageerror', e => problems.push(e.message)); page.on('console', m => m.type() === 'error' && problems.push(m.text())); };
@@ -60,6 +60,7 @@ const until = async (what, fn, ms = 15000) => { const end = Date.now() + ms; for
   await page.keyboard.press('Escape');
 
   // settings
+  await page.evaluate(() => player.play());
   await page.getByRole('button', { name: 'Settings' }).click();
   assert.deepEqual(await page.locator('.card h2').allTextContents(), ['Themes', 'Equalizer', 'Crossfade']);
   await page.getByRole('button', { name: 'Bass Boost' }).click();
@@ -84,6 +85,33 @@ const until = async (what, fn, ms = 15000) => { const end = Date.now() + ms; for
   await page.getByRole('button', { name: 'Open the player' }).click(); await page.waitForTimeout(500); await shot('7-clawd-player');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Settings' }).click();
+  // northern lights: they move, and the bass reaches them; they rest while minimized
+  await page.getByRole('button', { name: 'Northern Lights' }).click();
+  const lights = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const c = h('canvas', { width: 60, height: 40 }), g = c.getContext('2d'); g.drawImage($('.lights'), 0, 0, 60, 40);
+    r([...g.getImageData(0, 0, 60, 40).data].filter((_, i) => i % 4 < 3)); }))));
+  const seen = async () => { let a; await until('lights', async () => { a = await lights(); return a.some(v => v > 60); }); return a; };
+  const before = await seen(); await page.waitForTimeout(1200); const after = await seen();
+  assert.ok(before.filter((v, i) => Math.abs(v - after[i]) > 4).length > 100, 'the lights move');
+  await shot('9-aurora-settings');
+  await page.getByRole('button', { name: 'Back' }).click(); await shot('10-aurora-home');
+  await page.getByRole('button', { name: 'Open the player' }).click(); await page.waitForTimeout(500); await shot('11-aurora-player');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  // own video: a broken one is refused, a good one loops without sound
+  const broken = path.join(tmp, 'broken.mp4'), clip = path.join(__dirname, 'clip.mp4'), clipOn = () => page.evaluate(() => { const v = $('.clip-bg'); return !v.paused && v.muted && v.videoWidth === 1280 && v.currentTime; });
+  fs.writeFileSync(broken, 'not a video');
+  await choose(broken); await page.getByRole('button', { name: 'Video', exact: true }).click();
+  await page.getByText("This video can't be played here").waitFor(); assert.equal(await page.evaluate(() => prefs.theme), 'aurora');
+  await choose(clip); await page.getByRole('button', { name: 'Video', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose another video' }).waitFor();
+  await until('video plays', async () => await clipOn() > 1.2); await until('video loops', async () => { const t = await clipOn(); return t && t < 0.8; });
+  await shot('12-video-settings'); await page.getByRole('button', { name: 'Back' }).click(); await shot('13-video-home');
+  const send = v => app.evaluate(({ BrowserWindow }, v) => BrowserWindow.getAllWindows()[0].webContents.send('seen', v), v);
+  await send(false); await until('video rests', async () => !await clipOn()); await send(true); await until('video goes on', clipOn);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'OLED' }).click(); assert.equal(await page.evaluate(() => $('.clip-bg').getAttribute('src')), null);
+  await page.getByRole('button', { name: 'Video', exact: true }).click(); await until('kept video', clipOn); // from the copy, without asking again
   await page.getByRole('button', { name: 'Liquid Glass' }).click();
   await page.getByRole('switch', { name: 'Colour from cover' }).click();
   await shot('4-settings');
