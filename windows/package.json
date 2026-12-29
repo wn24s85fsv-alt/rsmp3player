@@ -1,0 +1,31 @@
+{
+  "name": "rsmp3",
+  "productName": "RSMP3",
+  "version": "1.0.0",
+  "description": "RSMP3 music player for Windows",
+  "author": "RSMP3",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/tags.test.js && node test/smoke.js",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11",
+    "node-taglib-sharp": "6.0.3"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "^1.50.0"
+  },
+  "build": {
+    "appId": "com.rsmp3.windows",
+    "files": ["*.js", "ui/**/*"],
+    "directories": { "output": "dist" },
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "differentialPackage": false, "artifactName": "RSMP3-Setup.${ext}" },
+    "publish": { "provider": "generic", "url": "https://github.com/wn24s85fsv-alt/rsmp3player/releases/download/windows-latest" }
+  }
+}
