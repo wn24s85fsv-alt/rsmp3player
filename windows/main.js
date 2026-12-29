@@ -104,7 +104,7 @@ ipcMain.handle('saveSong', async (_, file, name, changes) => {
 });
 ipcMain.handle('playlists', async () => {
   const l = await scan();
-  return l.playlists.map(p => ({ id: p.id, name: p.name, count: p.tracks.length, root: p.id === l.root, cover: p.cover, coverSong: p.tracks.find(t => l.tracks[t].hasCover) || null }));
+  return l.playlists.map(p => ({ id: p.id, name: p.name, count: p.tracks.length, root: p.id === l.root, cover: p.cover }));
 });
 ipcMain.handle('moveSong', async (_, file, playlist) => {
   try {

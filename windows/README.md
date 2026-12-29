@@ -4,7 +4,7 @@ Electron app in plain HTML/CSS/JS (no framework, no build step for the UI). A si
 no games, and settings are only themes, EQ and crossfade (the owner's request).
 
 - `main.js`: windows, dialogs, the `rsmp3://app/` pages (songs and covers are served from there), updater.
-- `library.js`: every folder with songs in the music folder is a playlist, a picture in it is the cover.
+- `library.js`: every folder with songs in the music folder is a playlist, a picture in it is the cover (without one there is no cover, like on the iPhone).
   `Inbox` and `RSFormat` are ignored. Tags are cached in `library.json`.
 - `tags.js`: read and write tags (node-taglib-sharp), rename and move songs. Writes go to a copy that replaces the song.
 - `ui/player.js`: two decks → crossfade → EQ → limiter. `ui/app.js`: the main window's screens.

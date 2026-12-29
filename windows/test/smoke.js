@@ -34,6 +34,15 @@ const until = async (what, fn, ms = 15000) => { const end = Date.now() + ms; for
   await shot('1-home');
 
   if (runs('player')) {
+  // a playlist's cover is only the picture in its folder, never a song's cover (iPhone rule)
+  assert.deepEqual(await page.evaluate(() => {
+    const [doner, neon] = ['döner', 'neon'].map(n => lib.playlists.find(l => l.name.startsWith(n)));
+    lib.tracks[neon.tracks[0]].hasCover = true;
+    const got = [doner, neon].map(l => !!listCover(l));
+    lib.tracks[neon.tracks[0]].hasCover = false;
+    return got;
+  }), [true, false]);
+
   // playing
   await page.getByRole('button', { name: /neon #1/ }).click();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
