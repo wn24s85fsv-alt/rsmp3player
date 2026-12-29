@@ -62,7 +62,14 @@ const searchBox = h('input', { type: 'text', placeholder: 'Search', 'aria-label'
 searchBox.oninput = () => { query = searchBox.value; page = { name: query.trim() ? 'search' : 'home' }; draw(); };
 const title = h('div.grow.serif.hello');
 const backBtn = round('left', 'Back', goBack);
-head.append(backBtn, title, h('label.find.surface', icon('search'), searchBox),
+/** Only there while an update is loading or waiting. */
+const updateBtn = h('button.update.plop', { hidden: true, onclick: () => { updateBtn.disabled = true; pc.installUpdate().finally(() => { updateBtn.disabled = false; }); } });
+function drawUpdate(u) {
+  updateBtn.hidden = !u; updateBtn.classList.toggle('ready', u?.state === 'ready');
+  updateBtn.disabled = u?.state !== 'ready';
+  updateBtn.textContent = !u ? '' : u.state === 'ready' ? 'Update & restart' : `Updating ${u.percent} %`;
+}
+head.append(backBtn, title, updateBtn, h('label.find.surface', icon('search'), searchBox),
   round('tag', 'Formatter', () => pc.openFormatter([]), '.surface'), round('folder', 'Music folder', chooseFolder, '.surface'), round('gear', 'Settings', () => go('settings'), '.surface'));
 
 async function chooseFolder() {
@@ -226,6 +233,6 @@ addEventListener('drop', e => {
 
 pc.onMoved((from, to) => lib.moved(from, to));
 pc.onLibrary(l => { loading = false; lib.set(l); });
-pc.onUpdate(v => toast(`Update ${v} is ready. It installs when you close the app.`));
+pc.onUpdate(drawUpdate); pc.update().then(drawUpdate);
 applyTheme(); draw();
 pc.library().then(l => { loading = false; lib.set(l); volumes.forEach(f => f()); });

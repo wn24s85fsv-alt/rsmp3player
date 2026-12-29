@@ -17,4 +17,4 @@ no games, and settings are only themes, EQ and crossfade (the owner's request).
 Run: `npm install && npm start`. Test: `npm test` (tags test needs ffmpeg).
 Build: `.github/workflows/build-exe.yml` on pushes that touch `windows/`. Pushes to `main` publish
 `releases/download/windows-latest/RSMP3-Setup.exe`; installed apps update themselves from there (checked at
-start, installed when the app closes). The installer isn't code-signed, so Windows SmartScreen warns once.
+start and every hour; a green "Update & restart" button shows at the top, closing the app installs it too; log: `%APPDATA%/RSMP3/update.log`). The installer isn't code-signed, so Windows SmartScreen warns once.

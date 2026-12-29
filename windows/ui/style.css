@@ -69,6 +69,8 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 15px; height:
 .playing .track.now .num svg:nth-of-type(1) { display: none; } .playing .track.now .num svg:nth-of-type(2) { display: block; }
 .track .icon { font-size: 15px; color: rgba(255, 255, 255, .3); } .track .edit { opacity: 0; } .track:hover .edit, .edit:focus-visible { opacity: 1; } .fav.on, .c-fav.on { color: var(--red) !important; } .c-fav { color: rgba(255, 255, 255, .35); } .time { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
 
+.update { height: 40px; padding: 0 16px; border-radius: 20px; font-weight: 600; font-size: 14px; white-space: nowrap; flex: none; font-variant-numeric: tabular-nums; } .update.ready { background: var(--green); color: #000; }
+
 /* settings */
 .cards { max-width: 640px; margin: 0 auto; display: grid; gap: 16px; } .card { border-radius: 22px; padding: 18px 20px 20px; display: grid; gap: 16px; } .card h2 { display: flex; gap: 10px; align-items: center; font-size: 16px; } .card h2 svg { font-size: 19px; }
 .line { display: flex; justify-content: space-between; align-items: center; min-height: 29px; } .line b { font-variant-numeric: tabular-nums; }

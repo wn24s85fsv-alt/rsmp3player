@@ -156,15 +156,32 @@ function openFormatter(paths) {
 }
 const mayClose = w => !unsaved || dialog.showMessageBoxSync(w, { type: 'warning', message: `You have unsaved changes in ${unsaved} ${unsaved === 1 ? 'song' : 'songs'}.`, buttons: ['Go back', 'Close without saving'], defaultId: 0, cancelId: 0 }) === 1;
 
-/** Looks for a new version at start, downloads it quietly and installs it when the app closes. */
+/* ---------- updates ---------- */
+/** What the update button at the top shows: null, { state: 'loading', percent } or { state: 'ready', version }. */
+let update = null, updater = null;
+function showUpdate(u) { update = u; if (win && !win.isDestroyed()) win.webContents.send('update', u); }
+/** Looks for a new version at start and every hour, and downloads it. What happened is in update.log. */
 function checkUpdates() {
-  if (!app.isPackaged || process.env.RSMP3_DATA) return;
-  const { autoUpdater } = require('electron-updater');
-  autoUpdater.disableDifferentialDownload = true;
-  autoUpdater.on('update-downloaded', i => win?.webContents.send('update', i.version));
-  autoUpdater.on('error', () => { /* offline: try again next start */ });
-  autoUpdater.checkForUpdates().catch(() => {});
+  const feed = process.env.RSMP3_FEED; // the Windows test uses its own server
+  if (!app.isPackaged || (process.env.RSMP3_DATA && !feed)) return;
+  const log = level => (...a) => fs.appendFile(data('update.log'), `${new Date().toISOString()} ${level} ${a.map(x => x?.stack || String(x)).join(' ')}\n`, () => {});
+  fs.rmSync(data('update.log'), { force: true });
+  updater = require('electron-updater').autoUpdater;
+  updater.logger = { info: log('info'), warn: log('warn'), error: log('error'), debug: () => {} };
+  updater.disableDifferentialDownload = true;
+  if (feed) updater.setFeedURL({ provider: 'generic', url: feed });
+  updater.on('download-progress', p => showUpdate({ state: 'loading', percent: Math.floor(p.percent) }));
+  updater.on('update-downloaded', i => showUpdate({ state: 'ready', version: i.version }));
+  updater.on('error', () => { if (update?.state === 'loading') showUpdate(null); });
+  const check = () => { if (!update) updater.checkForUpdates().catch(() => {}); };
+  check(); setInterval(check, 3600e3);
 }
+ipcMain.handle('update', () => update);
+ipcMain.handle('installUpdate', () => {
+  if (update?.state !== 'ready' || (tagWin && !mayClose(tagWin))) return;
+  unsaved = 0;
+  updater.quitAndInstall(true, true); // no installer window, and the app opens again by itself
+});
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
