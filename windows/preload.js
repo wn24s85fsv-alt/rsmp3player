@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('pc', {
   pickSongs: call('pickSongs'), pickSongFolder: call('pickSongFolder'), pickImage: call('pickImage'),
   expand: call('expand'), readTags: call('readTags'), saveSong: call('saveSong'), moveSong: call('moveSong'), playlists: call('playlists'),
   openFormatter: call('openFormatter'), waitingSongs: call('waitingSongs'), closeFormatter: call('closeFormatter'), setBackground: call('setBackground'),
+  update: call('update'), installUpdate: call('installUpdate'),
   unsaved: n => ipcRenderer.send('unsaved', n),
   pathOf: file => webUtils.getPathForFile(file),
   onLibrary: fn => ipcRenderer.on('library', (_, lib) => fn(lib)),
