@@ -64,6 +64,26 @@ const until = async (what, fn, ms = 15000) => { const end = Date.now() + ms; for
   assert.deepEqual(await page.locator('.card h2').allTextContents(), ['Themes', 'Equalizer', 'Crossfade']);
   await page.getByRole('button', { name: 'Bass Boost' }).click();
   await until('EQ', () => page.evaluate(() => Math.abs(player.fx.eq[0].gain.value - 6) < 0.1));
+  // Clawd: his eyes follow the mouse, a click makes him talk, dragging him seeks
+  await page.getByRole('button', { name: 'Clawd' }).click(); await shot('5-clawd-settings');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.evaluate(() => player.play());
+  const eyes = () => page.evaluate(() => parseFloat($('.pet').style.getPropertyValue('--ex')));
+  await page.mouse.move(2, 300); await until('eyes left', async () => await eyes() < 0);
+  const size = await page.evaluate(() => [innerWidth, innerHeight]);
+  await page.mouse.move(size[0] - 2, 300); await until('eyes right', async () => await eyes() > 0);
+  await until('hopping', () => page.evaluate(() => +app.style.getPropertyValue('--hop') > 0.2));
+  const petAt = async () => { await page.waitForTimeout(400); const b = await page.locator('.pet').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  await page.mouse.click(...await petAt()); await page.locator('.bubble.on').waitFor(); await shot('6-clawd-home');
+  await page.mouse.move(...await petAt()); await page.mouse.down(); await page.mouse.move(size[0] / 2, 400, { steps: 5 }); await page.mouse.up();
+  await until('dragging seeks', () => page.evaluate(() => Math.abs(player.time / player.duration - 0.5) < 0.1));
+  await page.evaluate(() => player.isFav(player.path) || player.fav(player.path)); assert.equal(await page.locator('.pet').getAttribute('data-mood'), 'love');
+  const [cx, cy] = await petAt();
+  for (let i = 0; i <= 44; i++) await page.mouse.move(cx + 45 * Math.cos(i / 2), cy + 45 * Math.sin(i / 2));
+  await until('dizzy', async () => await page.locator('.pet').getAttribute('data-mood') === 'dizzy'); await shot('8-clawd-dizzy');
+  await page.getByRole('button', { name: 'Open the player' }).click(); await page.waitForTimeout(500); await shot('7-clawd-player');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Liquid Glass' }).click();
   await page.getByRole('switch', { name: 'Colour from cover' }).click();
   await shot('4-settings');

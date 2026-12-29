@@ -4,20 +4,21 @@
 const app = $('#app');
 const background = h('div.bg', h('i'), h('i'), h('i'));
 const head = h('header.top'), view = h('main.view.scroll'), bar = h('footer.bar.surface', { hidden: true }), big = h('section.np', { 'aria-label': 'Player' });
-app.append(background, head, view, bar, big);
+app.append(background, head, view, clawd.strip, bar, big);
 let page = { name: 'home' }, query = '', loading = true;
 
 /* ---------- theme ---------- */
 const TINTS = { Coral: '#CF6B55', Rose: '#E84393', Crimson: '#C0392B', Peach: '#FAB1A0', Gold: '#F1C40F', Lime: '#A3CB38', Forest: '#27AE60', Mint: '#1ABC9C', Ice: '#74B9FF', Ocean: '#2E86DE', Violet: '#8E44AD', Lavender: '#A29BFE', Midnight: '#2C3E50', Silver: '#B2BEC3' };
 let coverTint = null, photo = Date.now();
 function applyTheme() {
-  const oled = prefs.theme === 'oled', t = prefs.theme === 'glass' ? (prefs.autoGlass && coverTint) || prefs.tint : null;
-  app.classList.toggle('glass', !oled); app.classList.toggle('image', prefs.theme === 'image');
+  const glass = prefs.theme === 'glass' || prefs.theme === 'image', pet = prefs.theme === 'clawd', t = prefs.theme === 'glass' ? (prefs.autoGlass && coverTint) || prefs.tint : null;
+  app.classList.toggle('glass', glass); app.classList.toggle('clawd-look', pet); app.classList.toggle('image', prefs.theme === 'image');
   const set = (k, v) => v ? app.style.setProperty(k, v) : app.style.removeProperty(k);
   set('--b1', t); set('--b2', t && `color-mix(in srgb, ${t} 60%, #000)`); set('--b3', t && `color-mix(in srgb, ${t} 85%, #000)`);
-  set('--surface', oled ? null : t ? `color-mix(in srgb, ${t} 34%, rgba(255,255,255,.12))` : 'rgba(255,255,255,.13)');
-  set('--surface-line', oled ? null : 'rgba(255,255,255,.2)');
+  set('--surface', pet ? '#2f2d29' : !glass ? null : t ? `color-mix(in srgb, ${t} 34%, rgba(255,255,255,.12))` : 'rgba(255,255,255,.13)');
+  set('--surface-line', glass ? 'rgba(255,255,255,.2)' : null);
   set('--photo', prefs.theme === 'image' ? `url("background?v=${photo}")` : null);
+  clawd.show(pet);
 }
 /** The main colour of the playing cover, for "Color from cover". */
 let tintFor = null;
@@ -71,8 +72,9 @@ async function chooseFolder() {
 }
 
 /* ---------- screens ---------- */
+function drawTitle() { title.textContent = { home: clawd.hello(), settings: 'settings', search: 'search' }[page.name] || ''; }
 function draw() {
-  title.textContent = { home: 'welcome back.', settings: 'settings', search: 'search' }[page.name] || '';
+  drawTitle();
   backBtn.hidden = page.name === 'home';
   if (searchBox.value !== query) searchBox.value = query;
   view.className = 'view scroll ' + page.name;
@@ -123,7 +125,7 @@ function settings() {
   const signed = g => (g > 0 ? '+' : '') + g;
 
   const theme = card('palette', 'Themes',
-    h('div.chips', Object.entries({ oled: 'OLED', glass: 'Liquid Glass', image: 'Image' }).map(([id, n]) => h('button.chip' + (prefs.theme === id ? '.on' : ''), { onclick: () => id === 'image' && !prefs.photo ? pickPhoto() : (prefs.theme = id, save(true)) }, n))),
+    h('div.chips', Object.entries({ oled: 'OLED', glass: 'Liquid Glass', image: 'Image', clawd: 'Clawd' }).map(([id, n]) => h('button.chip' + (prefs.theme === id ? '.on' : ''), { onclick: () => id === 'image' && !prefs.photo ? pickPhoto() : (prefs.theme = id, save(true)) }, n))),
     prefs.theme === 'glass' && h('div.sw', h('button.none' + (!prefs.tint && !prefs.autoGlass ? '.on' : ''), { 'aria-label': 'No colour', title: 'No colour', onclick: () => { prefs.tint = null; prefs.autoGlass = false; save(true); } }),
       Object.entries(TINTS).map(([n, t]) => h('button' + (prefs.tint === t && !prefs.autoGlass ? '.on' : ''), { 'aria-label': n, title: n, style: 'background:' + t, onclick: () => { prefs.tint = t; prefs.autoGlass = false; save(true); } }))),
     prefs.theme === 'glass' && line('Colour from cover', toggle('Colour from cover', prefs.autoGlass, v => { prefs.autoGlass = v; save(true); })),
@@ -186,7 +188,7 @@ function drawTrack() {
     shown = key;
     const src = trackCover(t), who = t.artist || 'Unknown artist';
     barInfo.replaceChildren(art(src, '.s'), h('span.grow', h('span.clip.bold', t.title), h('span.clip.dim.foot', who)));
-    bigArt.replaceChildren(art(src)); bigText.replaceChildren(h('h2.clip', t.title), h('p.clip.dim', who));
+    bigArt.replaceChildren(art(src), clawd.peek); bigText.replaceChildren(h('h2.clip', t.title), h('p.clip.dim', who));
     document.title = `${t.title} · RSMP3`;
     readTint();
   }
@@ -203,7 +205,7 @@ function marks() {
   view.querySelectorAll('.track').forEach(r => { r.classList.toggle('now', r.dataset.path === p); $('.fav', r).classList.toggle('on', player.isFav(r.dataset.path)); });
 }
 
-on('track', drawTrack); on('state', marks); on('time', drawTime); on('volume', () => volumes.forEach(f => f()));
+on('track', drawTrack); on('state', () => { marks(); drawTitle(); }); on('time', drawTime); on('volume', () => volumes.forEach(f => f()));
 on('fav', () => page.name === 'home' || page.arg === FAVS ? draw() : marks());
 on('library', () => { if (page.name !== 'settings') draw(); });
 

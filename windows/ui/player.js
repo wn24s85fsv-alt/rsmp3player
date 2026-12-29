@@ -46,7 +46,7 @@ const shuffled = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { con
 
 const player = {
   decks: [0, 1].map(() => ({ el: new Audio(), gain: null, url: null, stop: 0 })),
-  cur: 0, path: null, listId: null, order: [], pos: 0, token: 0, prep: 0, ready: null, preparing: false, wanted: false, fx: null,
+  cur: 0, path: null, listId: null, order: [], pos: 0, token: 0, prep: 0, ready: null, preparing: false, wanted: false, fx: null, ears: null,
 
   get deck() { return this.decks[this.cur]; },
   get other() { return this.decks[this.cur ^ 1]; },
@@ -69,6 +69,9 @@ const player = {
     let node = mix;
     for (const x of [pre, ...eq, limit, out]) { node.connect(x); node = x; }
     out.connect(ctx.destination);
+    // the Clawd theme listens here, before EQ and volume
+    this.ears = ctx.createAnalyser(); this.ears.fftSize = 1024; this.ears.smoothingTimeConstant = 0.3; this.ears.minDecibels = -60; this.ears.maxDecibels = -5;
+    mix.connect(this.ears);
     limit.threshold.value = -1.5; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.003; limit.release.value = 0.15;
     this.fx = { ctx, eq, pre, out };
     this.apply();
