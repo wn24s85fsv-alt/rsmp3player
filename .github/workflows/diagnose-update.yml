@@ -1,0 +1,32 @@
+name: Diagnose Windows update
+on:
+  push:
+    paths: ['.github/workflows/diagnose-update.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ELECTRON_ENABLE_LOGGING: '1'
+        run: |
+          gh run download 52600597003 -R $env:GITHUB_REPOSITORY -D old
+          $setup = (Get-ChildItem old -Recurse -Filter RSMP3-Setup.exe)[0].FullName
+          Start-Process $setup '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\rsmp3\RSMP3.exe"
+          "before: $((Get-Item $exe).VersionInfo.ProductVersion)"
+          $t = Get-Date
+          $p = Start-Process $exe -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          foreach ($i in 1..60) { Start-Sleep 2; if ((Get-ChildItem "$env:LOCALAPPDATA\rsmp3-updater" -Recurse -Filter update-info.json -ErrorAction SilentlyContinue)) { "downloaded after $(((Get-Date) - $t).TotalSeconds) s"; break } }
+          Start-Sleep 3
+          Get-Content out.txt, err.txt
+          Get-ChildItem "$env:LOCALAPPDATA\rsmp3-updater" -Recurse | Format-Table FullName, Length
+          "closing: $($p.CloseMainWindow())"
+          foreach ($i in 1..30) { Start-Sleep 2; $v = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v -like '1.0.6*') { break } }
+          "after: $v"; Get-Content out.txt -Tail 15
+          Get-Process RSMP3* -ErrorAction SilentlyContinue | Format-Table Id, ProcessName
