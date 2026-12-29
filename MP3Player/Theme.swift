@@ -21,6 +21,14 @@ final class ThemeStore: ObservableObject {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") }
     }
     @Published private(set) var backgroundImage: UIImage?
+    /// Exclusive glass colours, free for everyone since 9.0.
+    static let exclusiveTints: [(hex: String, emoji: String)] = [
+        ("D4AF37", "👑"), ("39FF14", "☢️"), ("8A0303", "🩸"), ("4B0082", "🌌"),
+        ("B76E79", "🌹"), ("FFB7C5", "🌸"), ("003B5C", "🌊"), ("FF10F0", "💖"),
+        ("FF5E3A", "🌅"), ("046307", "💚"), ("A5F2F3", "🧊"), ("8B5A2B", "🥙"),
+        ("7851A9", "👑"), ("FFFDE7", "✨")
+    ]
+
     /// Liquid Glass tint as hex ("CF6B55"), nil = untinted glass.
     @Published var glassTintHex: String? {
         didSet { UserDefaults.standard.set(glassTintHex, forKey: "glassTint") }
@@ -368,5 +376,30 @@ struct LiquidGlassBackground: View {
         shape.fill(.ultraThinMaterial)
             .overlay(shape.fill((tint ?? .white).opacity(tint == nil ? 0.06 : (strong ? 0.45 : 0.25))))
             .overlay(shape.stroke(Color.white.opacity(0.2), lineWidth: 0.5))
+    }
+}
+
+// MARK: - Shared controls
+
+/// The round back button.
+struct BackArrow: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.left")
+                .font(.title3.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .themedSurface(cornerRadius: 22)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Buttons shrink a little and bounce back.
+struct PlopButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.5), value: configuration.isPressed)
     }
 }

@@ -11,9 +11,6 @@ struct ContentView: View {
     @State private var showWrapped = false
     @State private var path: [Playlist] = []
     @State private var lastHold = Date.distantPast
-    @State private var showFun = false
-    @State private var funIntro = false
-    @State private var knockoutBlur: CGFloat = 0
     @State private var showSearch = false
     @AppStorage("ghostMode") private var ghost = false
     @AppStorage("gravityMode") private var gravity = false
@@ -22,7 +19,7 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             NavigationStack(path: $path) {
-                HomeView(onHold: openStats, onTripleTap: startFun, onWrapped: { showWrapped = true },
+                HomeView(onHold: openStats, onWrapped: { showWrapped = true },
                          onSearch: openSearch, ghost: ghost, gravity: gravity, onFiveTaps: toggleGravity) { playlist in
                     // a 3-second hold that started on a cover shouldn't also open it
                     guard Date().timeIntervalSince(lastHold) > 1 else { return }
@@ -48,9 +45,8 @@ struct ContentView: View {
                         openSettings()
                     }
             )
-            .blur(radius: showWelcome ? 24 : knockoutBlur)
-            .opacity(showFun ? 0 : 1)
-            .allowsHitTesting(!showWelcome && !showFun && !funIntro)
+            .blur(radius: showWelcome ? 24 : 0)
+            .allowsHitTesting(!showWelcome)
 
             if let flashEmoji {
                 Text(flashEmoji)
@@ -68,21 +64,6 @@ struct ContentView: View {
                 .zIndex(1)
             }
 
-            if showFun {
-                FunView {
-                    withAnimation(.easeInOut(duration: 0.5)) { showFun = false }
-                }
-                .transition(.opacity)
-            }
-
-            if funIntro {
-                KnockoutIntro(backgroundBlur: $knockoutBlur) {
-                    showFun = true
-                } onFinish: {
-                    funIntro = false
-                }
-            }
-
             if showWelcome {
                 WelcomeOverlay(isShowing: $showWelcome)
                     .transition(.opacity)
@@ -98,16 +79,12 @@ struct ContentView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { GhostGesture.shared.install() }
         }
         .task { await updater.check() }
-        .task { CloudSync.shared.wake() }
         .onChange(of: scenePhase) { _, phase in
             player.stats.setForeground(phase == .active)
             if phase != .active { player.saveResume() }
-            if phase == .background { CloudSync.shared.goingToBackground() }
             if phase == .active {
-                CloudSync.shared.wake()
                 player.reload()
                 player.refreshLiveActivity()
-                EmpireStore.shared.payHourlyRent()
                 Task { await updater.check() }
             }
         }
@@ -116,7 +93,7 @@ struct ContentView: View {
     /// Ghost mode: three-finger double-tap on the home screen hides every playlist.
     private func toggleGhost() {
         guard path.isEmpty, !showSearch, !showWelcome, !showSettings, !showPlayer, !showStats,
-              !showFun, !funIntro, !showWrapped else { return }
+              !showWrapped else { return }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         withAnimation(.easeInOut(duration: 0.45)) {
             ghost.toggle()
@@ -130,7 +107,7 @@ struct ContentView: View {
     /// Gravity mode: tap the home screen 5 times quickly.
     private func toggleGravity() {
         guard path.isEmpty, !showSearch, !showWelcome, !showSettings, !showPlayer, !showStats,
-              !showFun, !funIntro, !showWrapped, !ghost else { return }
+              !showWrapped, !ghost else { return }
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         withAnimation(.easeInOut(duration: 0.45)) {
             gravity.toggle()
@@ -143,19 +120,13 @@ struct ContentView: View {
 
     /// Pull the home screen down to search.
     private func openSearch() {
-        guard path.isEmpty, !showSearch, !ghost, !gravity, !showWelcome, !showFun, !funIntro else { return }
+        guard path.isEmpty, !showSearch, !ghost, !gravity, !showWelcome else { return }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showSearch = true }
     }
 
     private func closeSearch() {
         withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) { showSearch = false }
-    }
-
-    /// Hidden fun screen: triple-tap the home screen.
-    private func startFun() {
-        guard !showWelcome, !funIntro, !showFun, !showSettings, !showPlayer, !showStats else { return }
-        funIntro = true
     }
 
     /// Hidden stats screen: hold anywhere on the home screen for 3 seconds.
@@ -168,8 +139,7 @@ struct ContentView: View {
 
     /// Settings open by shaking the iPhone or swiping right on the home screen.
     private func openSettings() {
-        // Settings are switched off inside the games screen (the 8-ball uses the shake)
-        guard !showWelcome, !showSettings, !showStats, !showFun, !funIntro, !showWrapped else { return }
+        guard !showWelcome, !showSettings, !showStats, !showWrapped else { return }
         if showPlayer {
             showPlayer = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showSettings = true }
@@ -184,7 +154,6 @@ struct ContentView: View {
 struct HomeView: View {
     @EnvironmentObject private var player: Player
     let onHold: () -> Void
-    let onTripleTap: () -> Void
     let onWrapped: () -> Void
     let onSearch: () -> Void
     var ghost = false
@@ -247,7 +216,7 @@ struct HomeView: View {
                 .padding(.trailing, 10)
         }
         .simultaneousGesture(LongPressGesture(minimumDuration: 3).onEnded { _ in onHold() })
-        // 3 quick taps → games, 5 quick taps → gravity mode
+        // 5 quick taps → gravity mode
         .simultaneousGesture(TapGesture().onEnded { registerTap() })
         .background(ThemeBackground())
         .toolbar(.hidden, for: .navigationBar)
@@ -266,7 +235,6 @@ extension HomeView {
         tapTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 400_000_000)
             guard !Task.isCancelled else { return }
-            if taps == 3 { onTripleTap() }
             taps = 0
         }
     }

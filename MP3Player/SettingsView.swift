@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var mp4Open = false
     @State private var showCrossfade = false
     @State private var showFormatter = false
+    @State private var showDiary = false
     @EnvironmentObject private var crossfade: CrossfadeSettings
 
     var body: some View {
@@ -48,9 +49,6 @@ struct SettingsView: View {
                         }
                     }
                     .themedSurface(cornerRadius: 20)
-
-                    // Sync with the Quest / iPad
-                    SyncSection()
 
                     // Themes (dropdown)
                     VStack(spacing: 0) {
@@ -107,7 +105,18 @@ struct SettingsView: View {
                     WidthSection()
                     VinylSection()
                     VocalsSection()
-                    GamesTitleSection()
+
+                    // Diary (opens its own screen)
+                    DropdownCard(icon: "book.closed", title: "Diary", value: "") {
+                        Button { showDiary = true } label: {
+                            Label("Open diary", systemImage: "arrow.up.forward.app")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 11)
+                                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
 
                     // Formatter (opens its own screen)
                     DropdownCard(icon: "tag", title: "Formatter", value: "") {
@@ -185,6 +194,7 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showCrossfade) { CrossfadeSheet() }
         .fullScreenCover(isPresented: $showFormatter) { FormatterView { showFormatter = false } }
+        .fullScreenCover(isPresented: $showDiary) { DiaryView { showDiary = false } }
     }
 }
 
@@ -325,7 +335,26 @@ private struct ThemeDropdown: View {
                 BackgroundImagePicker()
                     .transition(.scale(scale: 0.7, anchor: .top).combined(with: .opacity))
             }
+            IntroStylePicker()
         }
+    }
+}
+
+/// Look of the "welcome back." intro.
+private struct IntroStylePicker: View {
+    @AppStorage(IntroStyle.key) private var style = IntroStyle.classic
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Divider().opacity(0.4)
+            Text("Intro").font(.subheadline.weight(.semibold))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(IntroStyle.allCases) { option in
+                    Chip(title: option.name, selected: style == option) { style = option }
+                }
+            }
+        }
+        .padding(16)
     }
 }
 
@@ -366,18 +395,13 @@ private struct GlassColorPicker: View {
                 }
             }
 
-            // exclusive colours bought in the shop (games screen › Shop › Themes)
-            let exclusive = Economy.shared.ownedTints
-            if !exclusive.isEmpty {
-                Text("Exclusive").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(exclusive) { item in
-                        let hex = item.hex ?? "FFFFFF"
-                        swatch(selected: themes.glassTintHex == hex) {
-                            Circle().fill(Color(hex: hex) ?? .white)
-                                .overlay(Text(item.emoji).font(.system(size: 12)))
-                        } action: { themes.glassTintHex = hex }
-                    }
+            Text("Exclusive").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(ThemeStore.exclusiveTints, id: \.hex) { tint in
+                    swatch(selected: themes.glassTintHex == tint.hex) {
+                        Circle().fill(Color(hex: tint.hex) ?? .white)
+                            .overlay(Text(tint.emoji).font(.system(size: 12)))
+                    } action: { themes.glassTintHex = tint.hex }
                 }
             }
 
@@ -656,54 +680,6 @@ private struct NightcoreContent: View {
             .opacity(settings.nightcore ? 1 : 0.4)
 
             Text("Faster and higher, like the classic nightcore edits. Sparkle adds bright highs and a bit of bass punch. Turning it on switches Slowed + reverb off.")
-                .font(.caption).foregroundStyle(.secondary)
-        }
-    }
-}
-
-// MARK: - Sync
-
-private struct SyncSection: View {
-    @ObservedObject private var sync = CloudSync.shared
-    var body: some View {
-        DropdownCard(icon: "arrow.triangle.2.circlepath", title: "Sync", value: sync.summary) {
-            SyncSettingsContent()
-        }
-    }
-}
-
-// MARK: - Games screen titles
-
-private struct GamesTitleSection: View {
-    @AppStorage("games.titleColor") private var hex = "FFFFFF"
-
-    private let swatches: [(String, String)] = [
-        ("White", "FFFFFF"), ("Pink", "FF8FC8"), ("Gold", "FFD166"),
-        ("Mint", "7BE0B5"), ("Sky", "7CC8FF"), ("Lilac", "C3A6FF")
-    ]
-
-    var body: some View {
-        DropdownCard(icon: "textformat", title: "Games titles",
-                     value: swatches.first { $0.1 == hex }?.0 ?? "Custom") {
-            Text("have fun!!!")
-                .font(.system(size: 26, weight: .light, design: .serif))
-                .italic()
-                .foregroundStyle(Color(hex: hex) ?? .white)
-                .frame(maxWidth: .infinity)
-
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                ForEach(swatches, id: \.1) { name, value in
-                    Chip(title: name, selected: hex == value) { hex = value }
-                }
-            }
-
-            ColorPicker("Custom color",
-                        selection: Binding(get: { Color(hex: hex) ?? .white },
-                                           set: { if let h = $0.hexString { hex = h } }),
-                        supportsOpacity: false)
-                .font(.subheadline.weight(.semibold))
-
-            Text("The colour of the small titles under each game on the games screen.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
