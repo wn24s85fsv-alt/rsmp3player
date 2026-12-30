@@ -43,8 +43,12 @@ struct PlayerView: View {
                             if themes.theme == .clawd {
                                 ClawdFigure(playing: player.isPlaying)
                                     .frame(width: 90, height: 70)
+                                    // only his upper half, so his legs don't show through a see-through cover
+                                    .padding(.top, 12)
+                                    .frame(height: 52, alignment: .top)
+                                    .clipped()
                                     .padding(.trailing, player.settings.vinyl ? 0 : 34)
-                                    .offset(y: -50)
+                                    .offset(y: -52)
                                     .allowsHitTesting(false)
                             }
                         }

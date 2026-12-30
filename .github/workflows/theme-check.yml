@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shot: [clawd home, clawd player, aurora home, aurora player, video settings]
+        shot: [clawd home, clawd player]
     steps:
       - uses: actions/checkout@v4
       - name: Prepare
@@ -29,10 +29,10 @@ jobs:
                   print("DEMO playlists", player.playlists.map(\.name))
                   if let p = player.playlists.first { player.playPlaylist(p) }
                   show(what)
-                  for i in 0..<40 {
+                  for i in 0..<240 {
                       try? await Task.sleep(for: .seconds(0.25))
-                      if i == 8, themes.theme == .clawd { ClawdBrain.shared.poke() }
-                      if i == 24, themes.theme == .clawd, let c = player.current { player.toggleFavourite(c) }
+                      if i % 6 == 0, themes.theme == .clawd { ClawdBrain.shared.poke() }
+                      if i == 200, themes.theme == .clawd, let c = player.current { player.toggleFavourite(c) }
                       let m = MusicPulse.shared
                       print("DEMO", player.isPlaying, player.currentTime, "ears", (0..<3).map { MusicEars.shared.level($0) }, "pulse", m.bass, m.mid, m.treble, "hop", m.hop)
                   }
