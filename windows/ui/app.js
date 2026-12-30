@@ -12,12 +12,12 @@ let page = { name: 'home' }, query = '', loading = true;
 const TINTS = { Coral: '#CF6B55', Rose: '#E84393', Crimson: '#C0392B', Peach: '#FAB1A0', Gold: '#F1C40F', Lime: '#A3CB38', Forest: '#27AE60', Mint: '#1ABC9C', Ice: '#74B9FF', Ocean: '#2E86DE', Violet: '#8E44AD', Lavender: '#A29BFE', Midnight: '#2C3E50', Silver: '#B2BEC3' };
 let coverTint = null, photo = Date.now();
 function applyTheme() {
-  const scene = prefs.theme === 'aurora' || prefs.theme === 'video', glass = scene || prefs.theme === 'glass' || prefs.theme === 'image', pet = prefs.theme === 'clawd', t = prefs.theme === 'glass' ? (prefs.autoGlass && coverTint) || prefs.tint : null;
+  const scene = ['aurora', 'city', 'video'].includes(prefs.theme), glass = scene || prefs.theme === 'glass' || prefs.theme === 'image', pet = prefs.theme === 'clawd', t = prefs.theme === 'glass' ? (prefs.autoGlass && coverTint) || prefs.tint : null;
   app.classList.toggle('glass', glass); app.classList.toggle('clawd-look', pet); app.classList.toggle('image', prefs.theme === 'image');
-  app.classList.toggle('scene', scene); app.classList.toggle('aurora', prefs.theme === 'aurora');
+  app.classList.toggle('scene', scene); for (const n of ['aurora', 'city', 'video']) app.classList.toggle(n + '-look', prefs.theme === n);
   const set = (k, v) => v ? app.style.setProperty(k, v) : app.style.removeProperty(k);
   set('--b1', t); set('--b2', t && `color-mix(in srgb, ${t} 60%, #000)`); set('--b3', t && `color-mix(in srgb, ${t} 85%, #000)`);
-  set('--surface', pet ? '#2f2d29' : !glass ? null : prefs.theme === 'aurora' ? 'rgba(150,235,225,.12)' : t ? `color-mix(in srgb, ${t} 34%, rgba(255,255,255,.12))` : 'rgba(255,255,255,.13)');
+  set('--surface', pet ? '#2f2d29' : !glass ? null : prefs.theme === 'aurora' ? 'rgba(150,235,225,.12)' : prefs.theme === 'city' ? 'rgba(40,18,60,.5)' : t ? `color-mix(in srgb, ${t} 34%, rgba(255,255,255,.12))` : 'rgba(255,255,255,.13)');
   set('--surface-line', glass ? 'rgba(255,255,255,.2)' : null);
   set('--photo', prefs.theme === 'image' ? `url("background?v=${photo}")` : null);
   clawd.show(pet); scenes.show(prefs.theme);
@@ -135,7 +135,7 @@ function settings() {
   const signed = g => (g > 0 ? '+' : '') + g;
 
   const theme = card('palette', 'Themes',
-    h('div.chips', Object.entries({ oled: 'OLED', glass: 'Liquid Glass', image: 'Image', video: 'Video', aurora: 'Northern Lights', clawd: 'Clawd' }).map(([id, n]) => h('button.chip' + (prefs.theme === id ? '.on' : ''), { onclick: () => id === 'image' && !prefs.photo ? pickPhoto() : id === 'video' && !prefs.video ? pickVideo() : (prefs.theme = id, save(true)) }, n))),
+    h('div.chips', Object.entries({ oled: 'OLED', glass: 'Liquid Glass', image: 'Image', video: 'Video', aurora: 'Northern Lights', city: 'Neon Rain', clawd: 'Clawd' }).map(([id, n]) => h('button.chip' + (prefs.theme === id ? '.on' : ''), { onclick: () => id === 'image' && !prefs.photo ? pickPhoto() : id === 'video' && !prefs.video ? pickVideo() : (prefs.theme = id, save(true)) }, n))),
     prefs.theme === 'glass' && h('div.sw', h('button.none' + (!prefs.tint && !prefs.autoGlass ? '.on' : ''), { 'aria-label': 'No colour', title: 'No colour', onclick: () => { prefs.tint = null; prefs.autoGlass = false; save(true); } }),
       Object.entries(TINTS).map(([n, t]) => h('button' + (prefs.tint === t && !prefs.autoGlass ? '.on' : ''), { 'aria-label': n, title: n, style: 'background:' + t, onclick: () => { prefs.tint = t; prefs.autoGlass = false; save(true); } }))),
     prefs.theme === 'glass' && line('Colour from cover', toggle('Colour from cover', prefs.autoGlass, v => { prefs.autoGlass = v; save(true); })),

@@ -116,6 +116,8 @@ const until = async (what, fn, ms = 15000) => { const end = Date.now() + ms; for
   const before = await seen(); await page.waitForTimeout(1200); const after = await seen();
   assert.ok(before.filter((v, i) => Math.abs(v - after[i]) > 4).length > 100, 'the lights move');
   await shot('9-aurora-settings');
+  await page.getByRole('button', { name: 'Neon Rain' }).click(); await seen(); await shot('14-city');
+  await page.getByRole('button', { name: 'Northern Lights' }).click(); await seen();
   await page.getByRole('button', { name: 'Back' }).click(); await shot('10-aurora-home');
   await page.getByRole('button', { name: 'Open the player' }).click(); await page.waitForTimeout(500); await shot('11-aurora-player');
   await page.keyboard.press('Escape');

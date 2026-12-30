@@ -10,7 +10,7 @@ no games, and settings are only themes, EQ and crossfade (the owner's request).
 - `ui/player.js`: two decks → crossfade → EQ → limiter. `ui/app.js`: the main window's screens.
 - `ui/clawd.js`: the Clawd theme's pet. Walks along the player bar with the song (drag = seek), hops to the bass,
   watches the mouse, naps when idle, gets dizzy when circled. Only runs while the theme is on.
-- `ui/scenes.js`: the moving backgrounds. Northern Lights (WebGL, moves with the music) and Video (the user's own clip
+- `ui/scenes.js`: the moving backgrounds. Northern Lights and Neon Rain (WebGL, move with the music) and Video (the user's own clip
   under a minute, copied to `video` in the settings folder). They pause while the window is minimized.
 - `ui/formatter.*`: the formatter is its own window that looks 1:1 like Ear Tag (Linux), with the iPhone
   formatter's fields (file name, title, artist, album) and buttons (save & next, artist & album to all songs,

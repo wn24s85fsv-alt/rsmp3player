@@ -1,5 +1,5 @@
 'use strict';
-/* The two moving backgrounds: northern lights that follow the music, and the user's own looping video.
+/* The moving backgrounds: northern lights and a rainy neon city that follow the music, and the user's own looping video.
    Only the one that is on does any work, and both rest while the window is minimized. */
 
 const scenes = (() => {
@@ -36,27 +36,83 @@ const scenes = (() => {
       sum += (rnd(dot(gl_FragCoord.xy, vec2(.7, 1.3)) + fract(t)) - .5) / 200.;   // no stripes in the dark parts
       gl_FragColor = vec4(max(sum, 0.), 1.);
     }`;
-  let gl = null, at = {}, frame = 0, last = 0, clock = Math.random() * 500, bins = null;
+  /* ---------- neon rain: a city at night behind a wet window ---------- */
+  const CITY = `precision highp float;
+    uniform vec2 size; uniform float t, bass, mid, treble, flash;
+    float rnd(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 43.17); }
+    vec3 neon(float k) { return k < .3 ? vec3(1., .16, .55) : k < .58 ? vec3(.1, .85, 1.) : k < .8 ? vec3(.62, .28, 1.) : vec3(1., .62, .25); }
+    vec3 city(vec2 p) {
+      vec3 c = mix(vec3(.30, .07, .30), vec3(.02, .02, .08), smoothstep(.1, .85, p.y)) * (.8 + .5 * bass);
+      c += vec3(.45, .5, .8) * flash * (.35 + .65 * p.y);
+      for (int i = 0; i < 3; i++) {
+        float n = float(i), wide = .075 + n * .045, x = p.x / wide + n * 17.3, id = floor(x), fx = fract(x);
+        float r = rnd(vec2(id, n + 3.)), top = .74 - n * .17 - r * .26 + .04 * step(.7, r) * step(abs(fx - .5), .2);
+        vec3 glow = neon(rnd(vec2(id, n + 9.)));
+        if (p.y < top) {
+          vec3 wall = mix(vec3(.10, .05, .15), vec3(.015, .015, .035), n * .5) + vec3(.1, .11, .17) * flash * (1. - n * .35);
+          vec2 g = vec2(fx * (5. + n * 2.), p.y * (62. - n * 14.)), cell = floor(g), f = fract(g);
+          float k = rnd(cell + vec2(id * 13.7, n * 41.)), lit = step(.62, k) * step(.2, f.x) * step(f.x, .8) * step(.25, f.y) * step(f.y, .78);
+          float beat = k > .9 ? 2.2 * bass : k > .8 ? 1.6 * mid : k > .74 ? 2. * treble : .25;   // each window has its own instrument
+          vec3 lamp = mix(vec3(1., .72, .4), glow, step(.72, k));
+          c = wall + lamp * lit * (.16 + beat) * (.5 + n * .22);
+          float strip = step(.72, rnd(vec2(id, n + 21.)));                                       // neon tubes down some corners
+          c += glow * strip * (.55 + 1.1 * bass) * (exp(-abs(fx - .07) * 40.) + .25 * exp(-abs(fx - .07) * 7.));
+          c += glow * exp(-(top - p.y) * 130.) * (.12 + .6 * bass);
+          c += vec3(.32, .06, .30) * (1. - n * .33) * exp(-p.y * 3.2) * .5;                        // mist in the streets
+        } else c += glow * exp(-(p.y - top) * 26.) * .07 * (1. + 3. * bass);
+      }
+      return c;
+    }
+    /** Drops running down the glass: how far they bend the view, and how wet the spot is. */
+    vec3 drops(vec2 p, float n) {
+      vec2 g = p * vec2(n, n * .32); float id = floor(g.x), speed = .1 + .12 * rnd(vec2(id, n));
+      g.y += t * speed + rnd(vec2(id, n + 5.)) * 9.;
+      vec2 cell = vec2(id, floor(g.y)), f = fract(g) - .5; float r = rnd(cell + n);
+      if (r < .45) return vec3(0.);
+      float s = t * .4 + r * 40.; f.x -= (r - .72) * .9 + .05 * sin(f.y * 9. + r * 30.);
+      float y = f.y + .22 - .1 * sin(s + sin(s * 2.)); vec2 d = vec2(f.x, y * 3.1);
+      float drop = smoothstep(.17, .08, length(d)), trail = smoothstep(.05, .015, abs(f.x)) * smoothstep(0., .06, y) * smoothstep(.62, .05, y);
+      return vec3(d * drop * -1.5 + vec2(f.x * trail * -1.2, 0.), max(drop, trail * .5));
+    }
+    void main() {
+      vec2 p = gl_FragCoord.xy / size; p.x *= size.x / size.y;
+      vec3 a = drops(p, 9.), b = drops(p + 3.7, 17.); float wet = max(a.z, b.z);
+      vec3 c = city(p + a.xy * .55 + b.xy * .3);
+      for (int i = 0; i < 2; i++) {                                                               // rain in the air
+        float n = float(i); vec2 q = vec2((p.x + p.y * .07) * (70. + n * 60.), p.y * (1.7 + n) + t * (2.6 + n));
+        q.y += rnd(vec2(floor(q.x), n)) * 7.; float r = rnd(floor(q) + n * 9.);
+        c += vec3(.5, .55, .8) * step(.72, r) * smoothstep(.5, .1, abs(fract(q.x) - .5)) * smoothstep(0., .5, fract(q.y)) * step(fract(q.y), .55) * (.10 + .14 * treble + .3 * flash);
+      }
+      c += wet * vec3(.035, .04, .06);
+      gl_FragColor = vec4(1. - exp(-c * 1.25), 1.);
+    }`;
+  /** Lightning: only in the sky, soft, and never twice within seven seconds. */
+  let flash = 0, struck = 0;
+  function strike(now) { if (calm.matches || now - struck < 7000) return; struck = now; flash = 1; }
+
+  let gl = null, at = {}, drawn = '', frame = 0, last = 0, clock = Math.random() * 500, bins = null;
   const level = { bass: 0, mid: 0, treble: 0 }; let usual = 0;
 
   function setup() {
     gl = lights.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
     if (!gl) return; // the drawn sky stays
+    drawn = theme;
     const program = gl.createProgram();
-    for (const [type, code] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(program, s); }
+    for (const [type, code] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, theme === 'city' ? CITY : FRAGMENT]]) { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(program, s); }
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { if (!gl.isContextLost()) console.error('northern lights: ' + gl.getProgramInfoLog(program)); gl = null; return; }
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { if (!gl.isContextLost()) console.error(theme + ': ' + gl.getProgramInfoLog(program)); gl = null; return; }
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const p = gl.getAttribLocation(program, 'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
-    at = Object.fromEntries(['size', 't', 'bass', 'mid', 'treble'].map(n => [n, gl.getUniformLocation(program, n)]));
+    at = Object.fromEntries(['size', 't', 'bass', 'mid', 'treble', 'flash'].map(n => [n, gl.getUniformLocation(program, n)]));
   }
   /** The lights are soft, so they are drawn small and stretched. The stars are drawn once, sharp. */
   function resize() {
-    const w = innerWidth, t = innerHeight, k = devicePixelRatio || 1, soft = Math.min(1, 1100 / w);
+    const w = innerWidth, t = innerHeight, k = devicePixelRatio || 1, soft = theme === 'city' ? Math.min(k, 1600 / w) : Math.min(1, 1100 / w);
     lights.width = Math.round(w * soft); lights.height = Math.round(t * soft);
     gl?.viewport(0, 0, lights.width, lights.height);
+    if (theme === 'city') return;
     sky.width = Math.round(w * k); sky.height = Math.round(t * k);
     const g = sky.getContext('2d');
     g.scale(k, k);
@@ -86,7 +142,10 @@ const scenes = (() => {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     listen(dt);
     clock += dt * (calm.matches ? .25 : .7 + 1.6 * level.mid);
+    if (theme === 'city' && level.bass > .8) strike(now);
+    flash = Math.max(0, flash - dt * (.6 + flash * 2.2));
     if (!gl) return;
+    gl.uniform1f(at.flash, flash);
     gl.uniform2f(at.size, lights.width, lights.height); gl.uniform1f(at.t, clock);
     for (const n of ['bass', 'mid', 'treble']) gl.uniform1f(at[n], level[n]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -132,21 +191,21 @@ const scenes = (() => {
   /* ---------- on and off ---------- */
   function run() {
     cancelAnimationFrame(frame); frame = 0;
-    if (theme === 'aurora' && seen) { last = performance.now(); frame = requestAnimationFrame(draw); }
+    if ((theme === 'aurora' || theme === 'city') && seen) { last = performance.now(); frame = requestAnimationFrame(draw); }
     play();
   }
   let song = null;
-  on('track', () => { if (player.path !== song) { if (theme === 'aurora' && song) shoot(); song = player.path; } });
-  addEventListener('resize', () => { if (theme === 'aurora') resize(); });
+  on('track', () => { if (player.path !== song) { if (theme === 'aurora' && song) shoot(); if (theme === 'city' && song) strike(performance.now()); song = player.path; } });
+  addEventListener('resize', () => { if (theme === 'aurora' || theme === 'city') resize(); });
   pc.onSeen(v => { seen = v; run(); });
 
   return {
     el,
     show(name) {
-      name = name === 'aurora' || name === 'video' ? name : '';
+      name = ['aurora', 'city', 'video'].includes(name) ? name : '';
       if (name === theme) return;
       theme = name;
-      if (theme === 'aurora') { if (!gl) setup(); resize(); }
+      if (theme === 'aurora' || theme === 'city') { if (!gl || drawn !== theme) setup(); resize(); }
       if (theme === 'video') { if (!url) load(); } else unload();
       run();
     },
