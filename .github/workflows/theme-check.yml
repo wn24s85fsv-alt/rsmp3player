@@ -5,7 +5,11 @@ on:
 jobs:
   shots:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shot: [clawd home, clawd player, aurora home, aurora player, video settings]
     steps:
       - uses: actions/checkout@v4
       - name: Prepare
@@ -41,7 +45,7 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild -project MP3Player.xcodeproj -target MP3Player -configuration Debug -sdk iphonesimulator ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*(Clawd|Northern|MusicPulse)|MP3Player/.*warning:|BUILD" 
+          xcodebuild -project MP3Player.xcodeproj -target MP3Player -configuration Debug -sdk iphonesimulator ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD"
       - name: Shots
         run: |
           APP=$(find build -maxdepth 2 -name MP3Player.app | head -1); ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
@@ -52,15 +56,11 @@ jobs:
           mkdir -p "$D/döner nights" "$D/neon"; cp web/songs/mit-alles.mp3 web/songs/neon-drive.mp3 "$D/döner nights/"; cp web/songs/last-exit.mp3 "$D/neon/"
           cp MP3Player/Assets.xcassets/AppIcon.appiconset/*.png "$D/neon/" 2>/dev/null || true
           mkdir -p shots
-          run() { # theme screen
-            xcrun simctl terminate "$DEV" "$ID" 2>/dev/null || true
-            (SIMCTL_CHILD_DEMO=$2 SIMCTL_CHILD_CLIP=$3 xcrun simctl launch --console-pty "$DEV" "$ID" -theme $1 > shots/$1-$2.log 2>&1 &)
-            sleep 11; xcrun simctl io "$DEV" screenshot shots/$1-$2-a.png; sleep 5; xcrun simctl io "$DEV" screenshot shots/$1-$2-b.png
-          }
-          run oled home; run clawd home; run clawd player; run clawd settings; run aurora home; run aurora player; run aurora settings
-          run video home "$PWD/windows/test/clip.mp4"
-          grep -h -E "DEMO|northern|rror" shots/*.log | awk 'NR%6==1' | cut -c1-250 | head -90
-          sips -Z 900 shots/*.png > /dev/null
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: shots, path: shots }
+          set -- ${{ matrix.shot }}
+          CLIP=""; [ "$1" = video ] && CLIP="$PWD/windows/test/clip.mp4"
+          (SIMCTL_CHILD_DEMO=$2 SIMCTL_CHILD_CLIP=$CLIP xcrun simctl launch --console-pty "$DEV" "$ID" -theme $1 > run.log 2>&1 &)
+          for i in $(seq 60); do grep -q "DEMO true" run.log && break; sleep 0.5; done
+          for n in a b c; do sleep 1.2; xcrun simctl io "$DEV" screenshot shots/$n.png; done
+          grep -E "northern|DEMO video|rror" run.log | head -5
+          sips -Z 850 -s format jpeg -s formatOptions 60 shots/*.png --out shots > /dev/null
+          for f in shots/*.jpg; do base64 -i "$f" | fold -w 3000 | sed "s|^|IMG $1-$2-$(basename $f) |"; done
