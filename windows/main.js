@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, net, protocol, session } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -12,6 +12,8 @@ app.setAppUserModelId('com.rsmp3.windows');
 protocol.registerSchemesAsPrivileged([{ scheme: 'rsmp3', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 const UI = path.join(__dirname, 'ui');
+/** The MP3 encoder's files, as the formatter page loads them. */
+const LAME = { '/lame.js': 'dist/umd/WasmMediaEncoder.min.js', '/lame.wasm': 'wasm/mp3.wasm' };
 const data = name => path.join(app.getPath('userData'), name);
 let win, tagWin, library, config = {}, watchers = [], scanTimer, scanning = null, unsaved = 0, waiting = [], current = { playlists: [], tracks: {} };
 
@@ -33,6 +35,7 @@ async function serve(req) {
     }
     if (url.pathname === '/background') return await net.fetch(pathToFileURL(data('background')).toString());
     if (url.pathname === '/video') return await net.fetch(pathToFileURL(data('video')).toString());
+    if (LAME[url.pathname]) return await net.fetch(pathToFileURL(path.join(__dirname, 'node_modules/wasm-media-encoders', LAME[url.pathname])).toString());
     const page = path.join(UI, path.normalize(decodeURIComponent(url.pathname)));
     return page.startsWith(UI + path.sep) ? await net.fetch(pathToFileURL(page).toString()) : notFound();
   } catch { return notFound(); }
@@ -70,7 +73,7 @@ async function expand(paths) {
     if (depth > 5) return;
     const names = (await fs.promises.readdir(p).catch(() => [])).filter(n => !n.startsWith('.'));
     names.sort(new Intl.Collator(undefined, { numeric: true }).compare);
-    for (const n of names) await visit(path.join(p, n), depth + 1);
+    for (const n of names) if (n !== tags.ORIGINALS) await visit(path.join(p, n), depth + 1);
   };
   for (const p of paths) await visit(p, 0);
   return [...new Set(out)];
@@ -130,6 +133,22 @@ ipcMain.handle('moveSong', async (_, file, playlist) => {
     if (now !== file) win?.webContents.send('moved', file, now);
     return { path: now };
   } catch (e) { return { path: file, error: reason(e) }; }
+});
+/** Why this song can't become an MP3 (asked before the slow part), or null. */
+ipcMain.handle('mp3Problem', (_, file) => tags.mp3Path(file).then(() => null, reason));
+/** Saves the finished MP3 next to the song. Only then the song itself goes to the recycle bin or, with `keep`, into the originals folder. */
+ipcMain.handle('saveMp3', async (_, file, bytes, keep) => {
+  let now;
+  try { now = await tags.saveMp3(file, bytes); } catch (e) { return { path: file, error: reason(e) }; }
+  win?.webContents.send('moved', file, now);
+  try {
+    if (keep) {
+      const folder = path.join(path.dirname(file), tags.ORIGINALS);
+      await fs.promises.mkdir(folder, { recursive: true });
+      await tags.move(file, folder);
+    } else await shell.trashItem(file);
+    return { path: now };
+  } catch { return { path: now, left: true }; }
 });
 ipcMain.handle('openFormatter', (_, paths) => openFormatter(paths));
 ipcMain.handle('waitingSongs', () => waiting.splice(0));

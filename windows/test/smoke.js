@@ -198,6 +198,41 @@ const until = async (what, fn, ms = 15000) => { const end = Date.now() + ms; for
   await f.getByText('There is already a file called mit-alles.mp3').waitFor();
   assert.ok(fs.existsSync(song));
   await box('File name').fill('01 Cops- robbers');
+  // convert to MP3: small real songs in every format, a broken one, and one whose name is taken
+  const odd = path.join(tmp, 'odd ones'), samples = path.join(__dirname, 'convert'); fs.cpSync(samples, odd, { recursive: true });
+  fs.writeFileSync(path.join(odd, 'broken.m4a'), 'not a song'); fs.copyFileSync(path.join(odd, 'a.m4a'), path.join(odd, 'taken.m4a')); fs.copyFileSync(song, path.join(odd, 'taken.mp3'));
+  await f.getByRole('button', { name: 'Song list' }).click(); await f.getByRole('button', { name: 'Clear list' }).click(); await f.keyboard.press('Escape');
+  await choose(odd); await f.locator('.empty').getByRole('button', { name: 'Open folder' }).click();
+  await until('first song', async () => await box('File name').inputValue() === 'a');
+  await box('Album').fill('typed'); await fshot('10-formatter-convert');
+  await f.getByRole('button', { name: 'Convert to .mp3 (7)' }).click(); await fshot('11-formatter-convert-ask');
+  await f.getByRole('button', { name: 'Convert and keep the old files' }).click();
+  await f.getByText('2 songs not converted').waitFor({ timeout: 60000 }); await fshot('12-formatter-convert-done');
+  await f.getByText('There is already a file called taken.mp3').waitFor();
+  const names = fs.readdirSync(samples);
+  assert.deepEqual(fs.readdirSync(odd).sort(), [...names.map(n => n.replace(/\.\w+$/, '.mp3')), 'RSMP3 originals', 'broken.m4a', 'taken.m4a', 'taken.mp3'].sort());
+  assert.deepEqual(fs.readdirSync(path.join(odd, 'RSMP3 originals')).sort(), names.sort());
+  t = tags.read(path.join(odd, 'a.mp3'));
+  assert.deepEqual([t.title, t.artist, t.album, t.track, t.year, t.hasCover, t.bitrate, t.channels, t.sampleRate], ['Größe ♿', 'AC/DC', 'Döner', '3', '2024', true, 256, 2, 44100]);
+  assert.deepEqual(tags.cover(path.join(odd, 'a.mp3')).data, tags.cover(path.join(samples, 'a.m4a')).data);
+  assert.deepEqual([tags.read(path.join(odd, 'c.mp3')).sampleRate, tags.read(path.join(odd, 'd.mp3')).channels], [48000, 1]);
+  // the MP3s sound like the songs: same length, same loudness, no silence at the start
+  const sound = p => f.evaluate(async p => { const b = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch(fileURL(p))).arrayBuffer()), d = b.getChannelData(0); return [b.duration, Math.sqrt(d.reduce((n, x) => n + x * x, 0) / d.length), Math.sqrt(d.slice(0, 2000).reduce((n, x) => n + x * x, 0) / 2000)]; }, p);
+  for (const n of names) {
+    const [was, is] = [await sound(path.join(samples, n)), await sound(path.join(odd, n.replace(/\.\w+$/, '.mp3')))];
+    assert.ok(Math.abs(was[0] - is[0]) < 0.001 && was.slice(1).every((v, i) => Math.abs(v - is[i + 1]) < v * 0.1), `${n} ${was} → ${is}`);
+  }
+  await f.getByRole('button', { name: 'OK' }).click();
+  assert.equal(await box('Album').inputValue(), 'typed'); assert.equal(await box('File name').inputValue(), 'a');
+  // without keeping, the old file leaves the folder
+  if (process.platform !== 'win32') await app.evaluate(({ shell }) => { shell.trashItem = async p => { process.getBuiltinModule('fs').unlinkSync(p); }; });
+  fs.unlinkSync(path.join(odd, 'broken.m4a')); fs.unlinkSync(path.join(odd, 'taken.mp3'));
+  await f.getByRole('button', { name: 'Convert to .mp3 (2)' }).click(); await f.getByRole('button', { name: 'Convert, old files to recycle bin' }).click();
+  await f.getByText('1 song not converted').waitFor();
+  await f.getByText("This file isn't there any more").waitFor();
+  assert.ok(fs.existsSync(path.join(odd, 'taken.mp3')) && !fs.existsSync(path.join(odd, 'taken.m4a')));
+  await f.getByRole('button', { name: 'OK' }).click();
+  await box('Album').fill('Döner'); await until('nothing unsaved', () => f.evaluate(() => !files.some(edited)));
   await f.getByRole('button', { name: 'Close' }).click();
   await until('formatter closed', () => app.windows().length === 1);
   await page.getByRole('button', { name: 'Back' }).click();

@@ -6,6 +6,8 @@ const { File, Picture, PictureType, ByteVector, Id3v2Settings, TagTypes } = requ
 
 Id3v2Settings.useNumericGenres = false;
 
+/** Songs that were converted and kept go into this folder. The library and the formatter ignore it. */
+const ORIGINALS = 'RSMP3 originals';
 const AUDIO = ['.mp3', '.m4a', '.aac', '.flac', '.ogg', '.opus', '.wav'];
 const IMAGE = ['.jpg', '.jpeg', '.jfif', '.png', '.webp', '.gif', '.bmp'];
 const VIDEO = ['.mp4', '.m4v', '.mov', '.webm'];
@@ -42,6 +44,7 @@ function read(file) {
     out.hasCover = (t.pictures || []).some(x => x.data && x.data.length > 0);
     out.seconds = (p?.durationMilliseconds || 0) / 1000;
     out.bitrate = Math.round(p?.audioBitrate || 0) || (out.seconds ? Math.round(fs.statSync(file).size * 8 / 1000 / out.seconds) : 0);
+    out.sampleRate = p?.audioSampleRate || 0;
     out.channels = p?.audioChannels || 0;
     return out;
   });
@@ -55,6 +58,17 @@ function cover(file) {
   });
 }
 
+function setFields(f, values) {
+  for (const [key, value] of Object.entries(values)) {
+    const field = FIELDS[key];
+    if (!field) continue;
+    const [prop, kind] = field, text = String(value ?? '').trim();
+    if (kind === 'list') f.tag[prop] = text ? [text] : [];
+    else if (kind === 'number') f.tag[prop] = Math.min(65535, parseInt(text, 10) || 0);
+    else f.tag[prop] = text || undefined;
+  }
+}
+
 /**
  * Writes only the fields in `changes`. `changes.cover` is a picture's path, or null to remove the cover.
  * Works on a copy that replaces the song at the end, so a crash can't leave a broken song behind.
@@ -66,14 +80,7 @@ async function write(file, changes) {
   try {
     await fs.promises.copyFile(file, tmp);
     open(tmp, f => {
-      for (const [key, value] of Object.entries(changes)) {
-        const field = FIELDS[key];
-        if (!field) continue;
-        const [prop, kind] = field, text = String(value ?? '').trim();
-        if (kind === 'list') f.tag[prop] = text ? [text] : [];
-        else if (kind === 'number') f.tag[prop] = Math.min(65535, parseInt(text, 10) || 0);
-        else f.tag[prop] = text || undefined;
-      }
+      setFields(f, changes);
       if ('cover' in changes) {
         if (changes.cover && !isImage(changes.cover)) throw new Error('Not a picture');
         const pics = [];
@@ -124,6 +131,34 @@ async function move(file, folder) {
   return to;
 }
 
+/** Where the MP3 of a song goes: next to it, with the same name. */
+async function mp3Path(file) {
+  const ext = path.extname(file);
+  if (!isAudio(file) || ext.toLowerCase() === '.mp3') throw new Error('This song is an MP3 already');
+  await fs.promises.access(file);
+  const to = file.slice(0, -ext.length) + '.mp3';
+  if (await exists(to)) throw new Error(`There is already a file called ${path.basename(to)}`);
+  return to;
+}
+/** Saves MP3 data next to the song it was made from, with all its tags and its cover. The song itself stays. */
+async function saveMp3(file, bytes) {
+  const to = await mp3Path(file), tmp = path.join(path.dirname(file), `.rsmp3-${process.pid}-${Date.now()}.mp3`);
+  let old = {}, pic = null;
+  try { old = read(file); pic = old.hasCover ? cover(file) : null; } catch { /* no readable tags */ }
+  try {
+    await fs.promises.writeFile(tmp, bytes);
+    open(tmp, f => {
+      setFields(f, old);
+      if (pic) f.tag.pictures = [Picture.fromFullData(ByteVector.fromByteArray(pic.data), PictureType.FrontCover, pic.type, '')];
+      f.save();
+    });
+    await replace(tmp, await mp3Path(file));
+    return to;
+  } finally {
+    await fs.promises.rm(tmp, { force: true }).catch(() => {});
+  }
+}
+
 /** Windows can refuse for a moment while a virus scanner looks at the file. */
 async function replace(from, to) {
   for (let i = 0; ; i++) {
@@ -134,4 +169,4 @@ async function replace(from, to) {
   }
 }
 
-module.exports = { AUDIO, IMAGE, VIDEO, FIELDS, isAudio, isImage, isVideo, read, cover, write, rename, move };
+module.exports = { ORIGINALS, AUDIO, IMAGE, VIDEO, FIELDS, isAudio, isImage, isVideo, read, cover, write, rename, move, mp3Path, saveMp3 };

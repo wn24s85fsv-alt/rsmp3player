@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "electron-updater": "6.8.11",
-    "node-taglib-sharp": "6.0.3"
+    "node-taglib-sharp": "6.0.3",
+    "wasm-media-encoders": "0.7.0"
   },
   "devDependencies": {
     "electron": "45.8.2",
