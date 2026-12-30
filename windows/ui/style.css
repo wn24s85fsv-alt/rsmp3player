@@ -39,9 +39,10 @@ svg.i.line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: 
 /* moving backgrounds from scenes.js; the big player shows the same one, so the page fades out behind it */
 .scene-bg, .scene-bg > * { position: absolute; inset: 0; width: 100%; height: 100%; } .scene-bg { display: none; } .scene .scene-bg { display: block; } .scene .bg i { display: none; }
 .scene .np .bg { background: none; } .scene > :is(.top, .view, .bar) { transition: opacity .3s; } .scene:has(.np.open) > :is(.top, .view, .bar) { opacity: 0; }
-.aurora .clip-bg, .scene:not(.aurora) .scene-bg > :not(.clip-bg) { display: none; } .clip-bg { object-fit: cover; }
-.scene:not(.aurora) .scene-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, .42), rgba(0, 0, 0, .28) 40%, rgba(0, 0, 0, .42)); }
-.aurora .scene-bg { background: linear-gradient(#02040d, #06142a 55%, #0c2b3a); } .lights { mix-blend-mode: screen; } .scene-bg .hills { top: auto; height: 24%; } .hills svg { width: 100%; height: 100%; display: block; }
+.scene:not(.video-look) .clip-bg, .video-look .scene-bg > :not(.clip-bg), .city-look .scene-bg > :not(.lights) { display: none; } .clip-bg { object-fit: cover; }
+.video-look .scene-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, .42), rgba(0, 0, 0, .28) 40%, rgba(0, 0, 0, .42)); }
+.city-look .scene-bg { background: linear-gradient(#05050f, #3a0d3a); }
+.aurora-look .scene-bg { background: linear-gradient(#02040d, #06142a 55%, #0c2b3a); } .aurora-look .lights { mix-blend-mode: screen; } .scene-bg .hills { top: auto; height: 24%; } .hills svg { width: 100%; height: 100%; display: block; }
 .scene-bg .star { right: auto; bottom: auto; width: 130px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, transparent, #fff); opacity: 0; }
 .version { text-align: center; }
 
