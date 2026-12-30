@@ -28,7 +28,7 @@ class Library {
     };
   }
 
-  async scan(root) {
+  async scan(roots) {
     const playlists = [], tracks = {};
     const visit = async (dir, depth) => {
       let items;
@@ -47,7 +47,7 @@ class Library {
       }
       if (depth < 5) for (const i of items) if (i.isDirectory() && !SKIP.has(i.name.toLowerCase())) await visit(path.join(dir, i.name), depth + 1);
     };
-    await visit(root, 0);
+    for (const root of roots) await visit(root, 0);
     playlists.sort((a, b) => byName(a.name, b.name));
     if (this.dirty) {
       this.dirty = false;
@@ -55,7 +55,7 @@ class Library {
       this.cache = keep;
       await fs.promises.writeFile(this.cacheFile, JSON.stringify(keep)).catch(() => {});
     }
-    return { root, playlists, tracks };
+    return { root: roots[0], playlists, tracks };
   }
 }
 module.exports = Library;

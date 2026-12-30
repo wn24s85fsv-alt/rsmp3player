@@ -34,6 +34,19 @@ const until = async (what, fn, ms = 15000) => { const end = Date.now() + ms; for
   await shot('1-home');
 
   if (runs('player')) {
+  // another folder joins the others, and can be taken out again
+  if (runs('player')) {
+    const extra = path.join(tmp, 'extra list'); fs.mkdirSync(extra); fs.copyFileSync(path.join(src, 'mit-alles.mp3'), path.join(extra, 'x.mp3'));
+    const names = () => page.evaluate(() => lib.playlists.map(l => l.name).join());
+    await choose(extra); await page.getByRole('button', { name: 'Add music folder' }).click();
+    await until('three playlists', async () => await names() === 'döner nights,extra list,neon #1 100%');
+    await app.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 1 }); });
+    await page.getByRole('button', { name: /extra list/ }).click();
+    await page.getByRole('button', { name: 'Take out of the app' }).click();
+    await until('two playlists', async () => await names() === 'döner nights,neon #1 100%');
+    assert.ok(fs.existsSync(path.join(extra, 'x.mp3')));
+  }
+
   // a playlist's cover is only the picture in its folder, never a song's cover (iPhone rule)
   assert.deepEqual(await page.evaluate(() => {
     const [doner, neon] = ['döner', 'neon'].map(n => lib.playlists.find(l => l.name.startsWith(n)));

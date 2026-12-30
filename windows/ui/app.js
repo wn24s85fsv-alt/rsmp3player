@@ -72,7 +72,7 @@ function drawUpdate(u) {
   updateBtn.textContent = !u ? '' : u.state === 'ready' ? 'Update & restart' : `Updating ${u.percent} %`;
 }
 head.append(backBtn, title, updateBtn, h('label.find.surface', icon('search'), searchBox),
-  round('tag', 'Formatter', () => pc.openFormatter([]), '.surface'), round('folder', 'Music folder', chooseFolder, '.surface'), round('gear', 'Settings', () => go('settings'), '.surface'));
+  round('tag', 'Formatter', () => pc.openFormatter([]), '.surface'), round('folder', 'Add music folder', chooseFolder, '.surface'), round('gear', 'Settings', () => go('settings'), '.surface'));
 
 async function chooseFolder() {
   const old = page.name;
@@ -115,7 +115,8 @@ function playlist() {
   return [h('div.pl-head', l.fav ? h('div.art.favs', icon('heart')) : art(listCover(l)), h('div.grow', h('h1.clip', l.name), h('p.dim', `${songs(paths.length)}, ${Math.max(1, Math.round(total / 60))} min`),
     h('div.pl-btns', h('button.main', { disabled: !paths.length, onclick: () => player.start(paths[0], l.id, false) }, icon('play'), 'Play'),
       h('button.main.surface', { disabled: !paths.length, onclick: () => player.start(null, l.id, true) }, icon('shuffle'), 'Shuffle'),
-      h('button.main.surface', { disabled: !paths.length, onclick: () => pc.openFormatter(paths) }, icon('tag'), 'Edit tags')))),
+      h('button.main.surface', { disabled: !paths.length, onclick: () => pc.openFormatter(paths) }, icon('tag'), 'Edit tags'),
+      !l.fav && h('button.icon', { 'aria-label': 'Take out of the app', title: 'Take out of the app', onclick: async () => { const now = await pc.removeFolder(l.id); if (now) { lib.set(now); go('home'); } } }, icon('trash'))))),
   h('div', paths.map((p, i) => row(p, l.id, i + 1)))];
 }
 function search() {
