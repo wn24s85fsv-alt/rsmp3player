@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const call = name => (...args) => ipcRenderer.invoke(name, ...args);
 contextBridge.exposeInMainWorld('pc', {
-  library: call('library'), chooseFolder: call('chooseFolder'), rescan: call('rescan'),
+  library: call('library'), chooseFolder: call('chooseFolder'), removeFolder: call('removeFolder'), rescan: call('rescan'),
   pickSongs: call('pickSongs'), pickSongFolder: call('pickSongFolder'), pickImage: call('pickImage'),
   expand: call('expand'), readTags: call('readTags'), saveSong: call('saveSong'), moveSong: call('moveSong'), playlists: call('playlists'),
   openFormatter: call('openFormatter'), waitingSongs: call('waitingSongs'), closeFormatter: call('closeFormatter'), setBackground: call('setBackground'),

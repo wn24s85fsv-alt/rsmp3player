@@ -13,7 +13,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'rsmp3', privileges: { standard:
 
 const UI = path.join(__dirname, 'ui');
 const data = name => path.join(app.getPath('userData'), name);
-let win, tagWin, library, config = {}, watcher, scanTimer, scanning = null, unsaved = 0, waiting = [], current = { playlists: [], tracks: {} };
+let win, tagWin, library, config = {}, watchers = [], scanTimer, scanning = null, unsaved = 0, waiting = [], current = { playlists: [], tracks: {} };
 
 const saveConfig = () => fs.writeFileSync(data('config.json'), JSON.stringify(config));
 
@@ -40,23 +40,26 @@ async function serve(req) {
 
 /* ---------- library ---------- */
 async function scan() {
-  if (!config.root) return { root: null, playlists: [], tracks: {} };
+  if (!config.roots.length) return { root: null, playlists: [], tracks: {} };
   if (scanning) await scanning;
-  scanning = library.scan(config.root);
+  scanning = library.scan(config.roots);
   try { return current = await scanning; } finally { scanning = null; }
 }
 async function push() { const lib = await scan(); if (win && !win.isDestroyed()) win.webContents.send('library', lib); }
 function watch() {
-  watcher?.close(); watcher = null;
-  if (!config.root) return;
-  try {
-    watcher = fs.watch(config.root, { recursive: true }, (_, name) => {
+  for (const w of watchers) w.close();
+  watchers = [];
+  for (const root of config.roots) try {
+    const w = fs.watch(root, { recursive: true }, (_, name) => {
       if (name && path.basename(String(name)).startsWith('.rsmp3-')) return;
       clearTimeout(scanTimer); scanTimer = setTimeout(push, 1500);
     });
-    watcher.on('error', () => { /* folder went away, e.g. a USB stick */ });
+    w.on('error', () => { /* folder went away, e.g. a USB stick */ });
+    watchers.push(w);
   } catch { /* no live updates for this folder */ }
 }
+/** Is `p` the folder `root` or somewhere inside it? */
+const within = (p, root) => { const r = path.relative(root, p); return !r || (r !== '..' && !r.startsWith('..' + path.sep) && !path.isAbsolute(r)); };
 
 /** Files and folders → the songs in them. */
 async function expand(paths) {
@@ -80,13 +83,27 @@ const videoFilter = [{ name: 'Videos', extensions: tags.VIDEO.map(e => e.slice(1
 ipcMain.handle('library', scan);
 ipcMain.handle('rescan', push);
 ipcMain.handle('chooseFolder', async () => {
-  const r = await pick({ title: 'Pick your music folder', defaultPath: config.root || app.getPath('music'), properties: ['openDirectory'] });
+  const last = config.roots.at(-1);
+  const r = await pick({ title: 'Add music folders', defaultPath: last ? path.dirname(last) : app.getPath('music'), properties: ['openDirectory', 'multiSelections'] });
   if (!r) return null;
-  config.root = r[0]; saveConfig(); watch();
+  // new folders join the old ones; a folder inside another one is already covered by it
+  const all = [...new Set([...config.roots, ...r])];
+  config.roots = all.filter(p => !all.some(q => q !== p && within(p, q)));
+  saveConfig(); watch();
   return scan();
 });
-ipcMain.handle('pickSongs', async () => pick({ title: 'Open songs', defaultPath: config.root, filters: songFilter, properties: ['openFile', 'multiSelections'] }));
-ipcMain.handle('pickSongFolder', async () => { const r = await pick({ title: 'Open a folder', defaultPath: config.root, properties: ['openDirectory'] }); return r && expand(r); });
+/** Takes a playlist out of the app, with everything else from the folder it was added with. Files stay. */
+ipcMain.handle('removeFolder', async (_, id) => {
+  const root = config.roots.find(q => within(id, q));
+  if (!root) return null;
+  const others = current.playlists.filter(p => p.id !== id && within(p.id, root)).length;
+  const { response } = await dialog.showMessageBox(win, { type: 'question', message: `Take "${path.basename(root) || root}" out of RSMP3?`, detail: (others ? `You added this folder with ${others + 1} playlists in it, and all of them disappear from the app. ` : '') + 'Your files stay on the PC.', buttons: ['Cancel', 'Take out'], defaultId: 0, cancelId: 0 });
+  if (response !== 1) return null;
+  config.roots = config.roots.filter(q => q !== root); saveConfig(); watch();
+  return scan();
+});
+ipcMain.handle('pickSongs', async () => pick({ title: 'Open songs', defaultPath: config.roots[0], filters: songFilter, properties: ['openFile', 'multiSelections'] }));
+ipcMain.handle('pickSongFolder', async () => { const r = await pick({ title: 'Open a folder', defaultPath: config.roots[0], properties: ['openDirectory'] }); return r && expand(r); });
 ipcMain.handle('pickImage', async () => (await pick({ title: 'Pick a picture', defaultPath: app.getPath('pictures'), filters: imageFilter, properties: ['openFile'] }))?.[0] ?? null);
 ipcMain.handle('pickVideo', async () => (await pick({ title: 'Pick a short video', defaultPath: app.getPath('videos'), filters: videoFilter, properties: ['openFile'] }))?.[0] ?? null);
 ipcMain.handle('expand', (_, paths) => expand(paths));
@@ -104,7 +121,7 @@ ipcMain.handle('saveSong', async (_, file, name, changes) => {
 });
 ipcMain.handle('playlists', async () => {
   const l = await scan();
-  return l.playlists.map(p => ({ id: p.id, name: p.name, count: p.tracks.length, root: p.id === l.root, cover: p.cover }));
+  return l.playlists.map(p => ({ id: p.id, name: p.name, count: p.tracks.length, root: config.roots.includes(p.id) && l.playlists.some(q => q !== p && within(q.id, p.id)), cover: p.cover }));
 });
 ipcMain.handle('moveSong', async (_, file, playlist) => {
   try {
@@ -195,6 +212,8 @@ else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
     try { config = JSON.parse(fs.readFileSync(data('config.json'), 'utf8')); } catch { /* first start */ }
+    config.roots ??= config.root ? [config.root] : []; // up to build 15 there was only one folder
+    delete config.root;
     library = new Library(data('library.json'));
     protocol.handle('rsmp3', serve);
     session.defaultSession.setPermissionRequestHandler((_, __, done) => done(false));
