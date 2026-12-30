@@ -14,7 +14,7 @@ struct NorthernLightsBackground: View {
                                        .init(color: Color(hex: "0C2B3A")!, location: 1)],
                                startPoint: .top, endPoint: .bottom)
                 Stars()
-                LightsView()
+                LightsView(scene: .aurora)
                 if let star { ShootingStar(flight: star).id(star.id) }
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
@@ -25,15 +25,29 @@ struct NorthernLightsBackground: View {
                     .frame(height: geo.size.height * 0.2)
                 }
             }
-            .onReceive(songs) { _ in
+            .onReceive(Player.newSongs) { _ in
                 guard !UIAccessibility.isReduceMotionEnabled else { return }
                 star = ShootingStar.Flight(in: geo.size)
             }
         }
     }
+}
 
+/// Neon Rain theme: a rainy city whose windows and neon tubes light up with the music.
+/// Big drops and new songs bring soft lightning.
+struct NeonRainBackground: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "05050F")!, Color(hex: "3A0D3A")!], startPoint: .top, endPoint: .bottom)
+            LightsView(scene: .city)
+        }
+        .onReceive(Player.newSongs) { _ in MusicPulse.shared.strike() }
+    }
+}
+
+private extension Player {
     /// Only the song changes. Observing the whole player would redraw the sky 4 times a second.
-    private var songs: AnyPublisher<Track?, Never> {
+    static var newSongs: AnyPublisher<Track?, Never> {
         guard let player = Player.shared else { return Empty().eraseToAnyPublisher() }
         return player.$current.removeDuplicates().dropFirst().filter { $0 != nil }
             .receive(on: DispatchQueue.main).eraseToAnyPublisher()
@@ -118,8 +132,11 @@ private struct ShootingStar: View {
 
 // MARK: - The lights (Metal)
 
+private enum LightsScene { case aurora, city }
+
 private struct LightsView: UIViewRepresentable {
-    func makeUIView(context: Context) -> LightsMetalView { LightsMetalView() }
+    let scene: LightsScene
+    func makeUIView(context: Context) -> LightsMetalView { LightsMetalView(scene: scene) }
     func updateUIView(_ view: LightsMetalView, context: Context) {}
     static func dismantleUIView(_ view: LightsMetalView, coordinator: ()) { view.isPaused = true }
 }
@@ -127,7 +144,7 @@ private struct LightsView: UIViewRepresentable {
 private final class LightsMetalView: MTKView, MTKViewDelegate {
     private struct Uniforms {
         var size: SIMD2<Float>
-        var t: Float, bass: Float, mid: Float, treble: Float
+        var t: Float, bass: Float, mid: Float, treble: Float, flash: Float
     }
 
     private struct Kit {
@@ -136,25 +153,33 @@ private final class LightsMetalView: MTKView, MTKViewDelegate {
         let pipeline: MTLRenderPipelineState
     }
 
-    /// Built once. The shader is compiled on the device, so the build needs no Metal toolchain.
-    /// nil = no lights; the sky, stars and hills stay.
-    private static let kit: Kit? = {
+    /// Built once per scene. The shader is compiled on the device, so the build needs no Metal toolchain.
+    /// nil = no lights; the sky behind them stays.
+    private static let auroraKit = makeKit(northernLightsShader)
+    private static let cityKit = makeKit(neonRainShader)
+
+    private static func makeKit(_ shader: String) -> Kit? {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { return nil }
         do {
-            let library = try device.makeLibrary(source: northernLightsShader, options: nil)
+            let library = try device.makeLibrary(source: shader, options: nil)
             let d = MTLRenderPipelineDescriptor()
             d.vertexFunction = library.makeFunction(name: "sky_vertex")
             d.fragmentFunction = library.makeFunction(name: "sky_fragment")
             d.colorAttachments[0].pixelFormat = .bgra8Unorm
             return Kit(device: device, queue: queue, pipeline: try device.makeRenderPipelineState(descriptor: d))
         } catch {
-            print("northern lights: \(error)")
+            print("lights: \(error)")
             return nil
         }
-    }()
+    }
 
-    init() {
-        super.init(frame: .zero, device: Self.kit?.device)
+    private let scene: LightsScene
+    private let kit: Kit?
+
+    init(scene: LightsScene) {
+        self.scene = scene
+        kit = scene == .city ? Self.cityKit : Self.auroraKit
+        super.init(frame: .zero, device: kit?.device)
         isOpaque = false
         backgroundColor = .clear
         clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
@@ -170,14 +195,15 @@ private final class LightsMetalView: MTKView, MTKViewDelegate {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        isPaused = window == nil || Self.kit == nil
+        isPaused = window == nil || kit == nil
     }
 
-    /// The lights are soft, so they are drawn small and stretched.
+    /// The lights are soft, so they are drawn small and stretched. The city needs to be sharper.
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else { return }
-        let soft = min(1, 900 / max(bounds.width, bounds.height))
+        let soft = scene == .city ? min(2, 1700 / max(bounds.width, bounds.height))
+                                  : min(1, 900 / max(bounds.width, bounds.height))
         drawableSize = CGSize(width: (bounds.width * soft).rounded(), height: (bounds.height * soft).rounded())
     }
 
@@ -185,14 +211,14 @@ private final class LightsMetalView: MTKView, MTKViewDelegate {
 
     func draw(in view: MTKView) {
         guard UIApplication.shared.applicationState != .background, drawableSize.width >= 1,
-              let kit = Self.kit, let pass = currentRenderPassDescriptor, let drawable = currentDrawable,
+              let kit, let pass = currentRenderPassDescriptor, let drawable = currentDrawable,
               let buffer = kit.queue.makeCommandBuffer(),
               let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         preferredFramesPerSecond = ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 60
         let pulse = MusicPulse.shared
         pulse.step()
         var u = Uniforms(size: SIMD2(Float(drawableSize.width), Float(drawableSize.height)),
-                         t: pulse.clock, bass: pulse.bass, mid: pulse.mid, treble: pulse.treble)
+                         t: pulse.clock, bass: pulse.bass, mid: pulse.mid, treble: pulse.treble, flash: pulse.flash)
         encoder.setRenderPipelineState(kit.pipeline)
         encoder.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)

@@ -71,8 +71,8 @@ CI details:
   - Covers the home screen gestures, ghost and gravity flags, the search overlay,
     PlaylistView, MiniPlayer, ArtworkView and CoverTile.
 - **PlayerView.swift:** full player with shuffle and repeat glass popovers and vinyl mode.
-- **Clawd.swift** (Clawd theme: the pet, finger watching, pixel corners), **NorthernLights.swift** (Metal shader compiled
-  on the device) and **MusicPulse.swift** (bass/mids/treble for both, from a render notify on `boostNode`). They match the
+- **Clawd.swift** (Clawd theme: the pet, finger watching, pixel corners), **NorthernLights.swift** (+ Neon Rain; Metal shaders compiled
+  on the device, the city one is in **NeonRainShader.swift**) and **MusicPulse.swift** (bass/mids/treble for both, from a render notify on `boostNode`). They match the
   Windows app's `clawd.js` and `scenes.js`. The Video theme lives in Theme.swift.
 - **AnimatedCover.swift:** `Song.mp4` next to `Song.mp3` loops as the cover.
 - **Search.swift**, **Gravity.swift** (tilt physics home screen), **Shake.swift** (shake, ghost gesture, dynamic

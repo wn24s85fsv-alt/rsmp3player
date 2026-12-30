@@ -1,0 +1,32 @@
+name: Shader check (temporary)
+on: { push: { branches: [claude/project-thread-9ayxf5] } }
+jobs:
+  shader:
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat > main.swift <<'S'
+          import Metal
+          import AppKit
+          let d = MTLCreateSystemDefaultDevice()!
+          let lib = try d.makeLibrary(source: neonRainShader, options: nil)
+          let p = MTLRenderPipelineDescriptor(); p.vertexFunction = lib.makeFunction(name: "sky_vertex"); p.fragmentFunction = lib.makeFunction(name: "sky_fragment")
+          p.colorAttachments[0].pixelFormat = .rgba8Unorm
+          let pipe = try d.makeRenderPipelineState(descriptor: p), w = 786, h = 1704
+          let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: h, mipmapped: false); td.usage = .renderTarget; td.storageMode = .shared
+          let tex = d.makeTexture(descriptor: td)!, q = d.makeCommandQueue()!
+          struct U { var s: SIMD2<Float>; var t: Float, b: Float, m: Float, h: Float, f: Float }
+          for (n, var u) in [U(s: [786, 1704], t: 120, b: 0.7, m: 0.6, h: 0.5, f: 0), U(s: [786, 1704], t: 123, b: 0.1, m: 0.3, h: 0.2, f: 0.9)].enumerated() {
+              let r = MTLRenderPassDescriptor(); r.colorAttachments[0].texture = tex; r.colorAttachments[0].loadAction = .clear; r.colorAttachments[0].storeAction = .store
+              let c = q.makeCommandBuffer()!, e = c.makeRenderCommandEncoder(descriptor: r)!
+              e.setRenderPipelineState(pipe); e.setFragmentBytes(&u, length: MemoryLayout<U>.stride, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3); e.endEncoding(); c.commit(); c.waitUntilCompleted()
+              let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: w * 4, bitsPerPixel: 32)!
+              tex.getBytes(rep.bitmapData!, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+              try rep.representation(using: .jpeg, properties: [.compressionFactor: 0.6])!.write(to: URL(fileURLWithPath: "city\(n).jpg"))
+          }
+          print("SHADER OK")
+          S
+          swiftc main.swift MP3Player/NeonRainShader.swift -o check && ./check
+          for f in city*.jpg; do base64 -i $f | fold -w 3000 | sed "s|^|IMG $f |"; done
