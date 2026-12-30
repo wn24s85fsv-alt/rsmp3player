@@ -12,11 +12,11 @@ struct AnimatedCover: View {
         Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay { LoopingVideo(url: url, playing: playing).allowsHitTesting(false) }
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .coverShape(cornerRadius: cornerRadius)
     }
 }
 
-private struct LoopingVideo: UIViewRepresentable {
+struct LoopingVideo: UIViewRepresentable {
     let url: URL
     let playing: Bool
 
@@ -52,6 +52,19 @@ final class LoopingVideoView: UIView {
         player.audiovisualBackgroundPlaybackPolicy = .pauses
         playerLayer.player = player
         playerLayer.videoGravity = .resizeAspectFill
+        // iOS pauses videos when the app goes to the background
+        NotificationCenter.default.addObserver(self, selector: #selector(resume),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    @objc private func resume() {
+        if wantsPlay, window != nil { player.play() }
+    }
+
+    /// Screens that are covered by another one don't need to play.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { player.pause() } else { resume() }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -71,6 +84,7 @@ final class LoopingVideoView: UIView {
     }
 
     func stop() {
+        wantsPlay = false
         player.pause()
         looper?.disableLooping()
         looper = nil

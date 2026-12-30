@@ -38,6 +38,20 @@ struct PlayerView: View {
                         }
                     }
                         .shadow(color: .black.opacity(0.5), radius: 30, y: 16)
+                        .background(alignment: player.settings.vinyl ? .top : .topTrailing) {
+                            // Clawd peeks over the cover
+                            if themes.theme == .clawd {
+                                ClawdFigure(playing: player.isPlaying)
+                                    .frame(width: 90, height: 70)
+                                    // only his upper half, so his legs don't show through a see-through cover
+                                    .padding(.top, 12)
+                                    .frame(height: 52, alignment: .top)
+                                    .clipped()
+                                    .padding(.trailing, player.settings.vinyl ? 0 : 34)
+                                    .offset(y: -52)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .scaleEffect(player.isPlaying ? 1 : 0.9)
                         .animation(.spring(response: 0.4, dampingFraction: 0.7), value: player.isPlaying)
                         .overlay {
@@ -123,8 +137,9 @@ struct PlayerView: View {
                 Button { player.togglePlayPause() } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 34))
+                        .foregroundStyle(themes.theme == .clawd ? Color.clawdInk : Color.primary)
                         .frame(width: 78, height: 78)
-                        .themedSurface(cornerRadius: 39)
+                        .themedSurface(cornerRadius: 39, accent: true)
                 }
                 Spacer()
                 Button { player.next() } label: {

@@ -182,6 +182,8 @@ final class Player: NSObject, ObservableObject {
             engine.connect(deck, to: deckMixer, fromBus: 0, toBus: i, format: busFormat)
         }
         boostNode.bands[0].bypass = true
+        // the Northern Lights and Clawd themes listen here, before EQ and volume
+        MusicEars.shared.attach(to: boostNode.audioUnit)
         let bass = sparkleNode.bands[0]
         bass.filterType = .lowShelf
         bass.frequency = 90

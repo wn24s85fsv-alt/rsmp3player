@@ -335,6 +335,10 @@ private struct ThemeDropdown: View {
                 BackgroundImagePicker()
                     .transition(.scale(scale: 0.7, anchor: .top).combined(with: .opacity))
             }
+            if themes.theme == .video {
+                BackgroundVideoPicker()
+                    .transition(.scale(scale: 0.7, anchor: .top).combined(with: .opacity))
+            }
             IntroStylePicker()
         }
     }
@@ -466,6 +470,86 @@ private struct GlassColorPicker: View {
                 .scaleEffect(selected ? 1.08 : 1)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A video from the photo library, copied to a place where it can be read.
+private struct PickedVideo: Transferable {
+    let url: URL
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .movie) { received in
+            let copy = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString)
+                .appendingPathExtension(received.file.pathExtension)
+            try FileManager.default.copyItem(at: received.file, to: copy)
+            return PickedVideo(url: copy)
+        }
+    }
+}
+
+private struct BackgroundVideoPicker: View {
+    @EnvironmentObject private var themes: ThemeStore
+    @State private var videoItem: PhotosPickerItem?
+    @State private var busy = false
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Divider().opacity(0.4)
+            HStack(spacing: 10) {
+                PhotosPicker(selection: $videoItem, matching: .videos) {
+                    Label("Photos", systemImage: "photo.on.rectangle")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                Button {
+                    Importer.shared.present(types: [.movie]) { urls in
+                        if let url = urls.first { Task { await use(url) } }
+                    }
+                } label: {
+                    Label("Files", systemImage: "folder")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+            }
+            .buttonStyle(.plain)
+            .font(.subheadline.weight(.semibold))
+            .disabled(busy)
+            .opacity(busy ? 0.5 : 1)
+
+            if busy {
+                ProgressView().frame(maxWidth: .infinity)
+            } else {
+                Text(problem ?? "A short video, up to a minute. It loops without sound.")
+                    .font(.footnote)
+                    .foregroundStyle(problem == nil ? Color.secondary : Color.orange)
+            }
+        }
+        .padding(16)
+        .onChange(of: videoItem) { _, item in
+            guard let item else { return }
+            videoItem = nil   // so the same video can be picked again
+            busy = true
+            Task {
+                if let picked = try? await item.loadTransferable(type: PickedVideo.self) {
+                    await use(picked.url)
+                } else {
+                    problem = "This video couldn't be loaded from Photos."
+                    busy = false
+                }
+            }
+        }
+    }
+
+    /// `url` is always a temporary copy, so it is removed afterwards.
+    private func use(_ url: URL) async {
+        busy = true
+        problem = nil
+        do { try await themes.setVideo(url: url) } catch { problem = error.localizedDescription }
+        try? FileManager.default.removeItem(at: url)
+        busy = false
     }
 }
 

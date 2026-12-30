@@ -13,6 +13,10 @@ struct ChangelogEntry: Identifiable {
 
 enum Changelog {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "9.1", date: "Dec 30, 2026",
+            new: ["Clawd theme: he walks along the mini player with the song, hops to the bass and watches your finger. Tap him, drag him to skip, or circle him until he's dizzy. A second one peeks over the big cover",
+                  "Northern Lights theme: a night sky that moves with the music, with a shooting star for every new song",
+                  "Video theme: your own short MP4 (up to a minute) as a looping background"]),
         ChangelogEntry(version: "9.0", date: "Dec 29, 2026",
             new: [],
             changed: ["All 14 exclusive glass colours and all intro styles are free now (Settings › Themes)",
