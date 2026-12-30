@@ -8,7 +8,7 @@ const nameOf = p => p.split(/[\\/]/).pop(), folderOf = p => p.slice(0, -nameOf(p
 const count = (n, one, many) => n === 1 ? one : many;
 
 /** Songs in the list: { path, saved, tags, edits }. The list comes back at the next start. */
-let files = [], cur = null, playlists = [], busy = false;
+let files = [], cur = null, playlists = [], busy = false, converting = null;
 const memory = store('formatter', { files: [] });
 
 const value = (f, k) => k in f.edits ? f.edits[k] : f.tags[k];
@@ -16,6 +16,7 @@ const edited = f => Object.keys(f.edits).length > 0;
 /** Songs that already live in a playlist aren't moved to another one. */
 const inPlaylist = f => playlists.some(p => !p.root && p.id === folderOf(f.path));
 const toAdd = () => files.filter(f => f.saved && !inPlaylist(f));
+const toConvert = () => files.filter(f => !/\.mp3$/i.test(f.path));
 const remember = () => { memory.files = files.filter(f => !inPlaylist(f)).map(f => ({ path: f.path, saved: f.saved })); memory.save(); pc.unsaved(files.filter(edited).length); };
 
 async function load(f) {
@@ -106,6 +107,31 @@ const addTo = p => work(async () => {
   toast(problem ? `Not added: ${problem}` : `${moved} ${count(moved, 'song', 'songs')} added to ${p.name} ✓`);
   if (moved) pc.rescan();
 });
+/** Every song in the list that isn't an MP3 yet. Typed text stays unsaved with its song. */
+const convertAll = keep => work(async () => {
+  const songs = toConvert(), problems = [];
+  let left = 0;
+  for (const [i, f] of songs.entries()) {
+    const show = part => { converting = `Converting ${songs.length > 1 ? `${i + 1} of ${songs.length}` : ''}… ${Math.floor(part * 100)}%`.replace(' …', '…'); marks(); };
+    show(0);
+    try {
+      await load(f);
+      const problem = await pc.mp3Problem(f.path);
+      if (problem) throw new Error(problem);
+      const r = await pc.saveMp3(f.path, await toMp3(f.path, f.tags, show), keep);
+      if (r.error) throw new Error(r.error);
+      f.path = r.path; f.tags = null;
+      if (r.left) left++;
+    } catch (e) { problems.push([nameOf(f.path), e.message]); }
+  }
+  converting = null;
+  if (cur) await load(cur);
+  const done = songs.length - problems.length;
+  if (done) pc.rescan();
+  if (problems.length) dialog(h('h2', `${problems.length} ${count(problems.length, 'song', 'songs')} not converted`), h('p', count(problems.length, 'It is still there, unchanged.', 'They are still there, unchanged.')),
+    h('div.why', problems.map(([name, why]) => h('p', h('b', name), h('br'), why))), close => h('button.btn', { onclick: close }, 'OK'));
+  if (done) toast(left ? `Converted, but ${left} old ${count(left, 'file', 'files')} couldn't be moved away` : count(done, '1 song is MP3 now ✓', `${done} songs are MP3 now ✓`));
+});
 
 /* ---------- pop-ups ---------- */
 function dialog(...kids) {
@@ -114,6 +140,13 @@ function dialog(...kids) {
 }
 const askAll = () => dialog(h('h2', `Save to all ${files.length} songs?`), h('p', 'Every song in the list gets this artist and album. Titles, file names and covers of the others stay as they are.'),
   close => h('button.btn.blue', { onclick: () => { close(); saveAll(); } }, 'Save to all'), close => h('button.btn', { onclick: close }, 'Cancel'));
+const askConvert = () => {
+  const n = toConvert().length;
+  dialog(h('h2', count(n, 'Convert 1 song to MP3?', `Convert ${n} songs to MP3?`)), h('p', `Tags and cover come along. The old ${count(n, 'file is', 'files are')} only moved away once the MP3 is finished. Kept files go into a folder called "RSMP3 originals" next to the song.`),
+    close => h('button.btn.blue', { onclick: () => { close(); convertAll(false); } }, count(n, 'Convert, old file to recycle bin', 'Convert, old files to recycle bin')),
+    close => h('button.btn', { onclick: () => { close(); convertAll(true); } }, count(n, 'Convert and keep the old file', 'Convert and keep the old files')),
+    close => h('button.btn', { onclick: close }, 'Cancel'));
+};
 async function askPlaylist() {
   playlists = await pc.playlists();
   const n = toAdd().length;
@@ -155,14 +188,16 @@ function song() {
       h('button.arrow', { 'aria-label': 'Next song', disabled: i >= files.length - 1, onclick: () => step(1) }, icon('right'))),
     field('title', 'Title', '.big.title'), field('artist', 'Artist', '.big.artist'), h('p.facts', facts()),
     h('div.list', field('fileName', 'File name'), field('album', 'Album')),
-    h('div.acts', h('button.btn.blue.save', { onclick: save }), h('button.btn.all', { onclick: askAll }, 'Artist & album to all songs'), h('button.btn.add', { onclick: askPlaylist })));
+    h('div.acts', h('button.btn.blue.save', { onclick: save }), h('button.btn.all', { onclick: askAll }, 'Artist & album to all songs'), h('button.btn.add', { onclick: askPlaylist }), h('button.btn.conv', { onclick: askConvert })));
 }
 const nothing = () => h('div.in', h('div.empty', icon('tag'), h('h1', 'No songs opened'), h('p', 'Open songs or a folder, or drop them here.'), h('button.btn.blue', { onclick: pickSongs }, 'Open songs'), h('button.btn', { onclick: pickFolder }, 'Open folder')));
 function marks() {
   const n = toAdd().length, s = $('.save'), last = files.indexOf(cur) >= files.length - 1;
   if (s) {
-    s.textContent = busy ? 'Saving…' : last ? 'Save' : 'Save & next song'; s.disabled = busy || cur.tags.broken;
+    s.textContent = busy && !converting ? 'Saving…' : last ? 'Save' : 'Save & next song'; s.disabled = busy || cur.tags.broken;
     $('.all').disabled = busy || files.length < 2; $('.add').disabled = busy; $('.add').textContent = n ? `Add saved to playlist (${n})` : 'Add saved to playlist';
+    const c = $('.conv'), m = toConvert().length;
+    c.textContent = converting || (m > 1 ? `Convert to .mp3 (${m})` : 'Convert to .mp3'); c.disabled = busy || !m; c.title = m ? '' : 'All songs in the list are MP3 already';
   }
   app.querySelectorAll('.file').forEach((el, i) => { el.classList.toggle('edited', edited(files[i])); $('svg', el).style.display = files[i].saved ? '' : 'none'; });
 }

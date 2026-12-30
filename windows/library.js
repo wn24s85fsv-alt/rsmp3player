@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const tags = require('./tags');
 
-const SKIP = new Set(['inbox', 'rsformat']);
+const SKIP = new Set(['inbox', 'rsformat', tags.ORIGINALS.toLowerCase()]);
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
 
 class Library {

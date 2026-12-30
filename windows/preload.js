@@ -4,7 +4,7 @@ const call = name => (...args) => ipcRenderer.invoke(name, ...args);
 contextBridge.exposeInMainWorld('pc', {
   library: call('library'), chooseFolder: call('chooseFolder'), removeFolder: call('removeFolder'), rescan: call('rescan'),
   pickSongs: call('pickSongs'), pickSongFolder: call('pickSongFolder'), pickImage: call('pickImage'),
-  expand: call('expand'), readTags: call('readTags'), saveSong: call('saveSong'), moveSong: call('moveSong'), playlists: call('playlists'),
+  expand: call('expand'), readTags: call('readTags'), saveSong: call('saveSong'), moveSong: call('moveSong'), mp3Problem: call('mp3Problem'), saveMp3: call('saveMp3'), playlists: call('playlists'),
   openFormatter: call('openFormatter'), waitingSongs: call('waitingSongs'), closeFormatter: call('closeFormatter'), setBackground: call('setBackground'),
   pickVideo: call('pickVideo'), setVideo: call('setVideo'), version: call('version'),
   onSeen: fn => ipcRenderer.on('seen', (_, v) => fn(v)),
