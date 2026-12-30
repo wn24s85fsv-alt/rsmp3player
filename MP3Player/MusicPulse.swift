@@ -72,8 +72,19 @@ final class MusicPulse {
     private(set) var hop: Float = 0
     /// Time of the northern lights. It runs faster while the music is loud.
     private(set) var clock = Float.random(in: 0...500)
+    /// Lightning of the Neon Rain theme, fades from 1 to 0.
+    private(set) var flash: Float = 0
+    private var struck = -100.0
     private var usual: Float = 0
     private var last = CACurrentMediaTime()
+
+    /// Soft lightning, never twice within seven seconds and never with reduced motion.
+    func strike() {
+        let now = CACurrentMediaTime()
+        guard !UIAccessibility.isReduceMotionEnabled, now - struck > 7 else { return }
+        struck = now
+        flash = 1
+    }
 
     /// Call once per frame. More views on screen may call it too, only the first call per frame counts.
     func step() {
@@ -100,6 +111,8 @@ final class MusicPulse {
         treble = ease(treble, t, 12, 4)
         hop = max(kick, hop * pow(0.86, dt * 60))
         if hop < 0.01 { hop = 0 }
+        if bass > 0.8 { strike() }
+        flash = max(0, flash - dt * (0.6 + flash * 2.2))
         clock += dt * (calm ? 0.25 : 0.7 + 1.6 * mid)
     }
 }

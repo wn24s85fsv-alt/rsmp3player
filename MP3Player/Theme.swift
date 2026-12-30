@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import AVFoundation
 
 enum AppTheme: String, CaseIterable, Identifiable {
-    case oled, liquidGlass, image, video, aurora, clawd
+    case oled, liquidGlass, image, video, aurora, city, clawd
     var id: String { rawValue }
     var name: String {
         switch self {
@@ -14,6 +14,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .image: return "Image"
         case .video: return "Video"
         case .aurora: return "Northern Lights"
+        case .city: return "Neon Rain"
         case .clawd: return "Clawd"
         }
     }
@@ -78,12 +79,13 @@ final class ThemeStore: ObservableObject {
         switch theme {
         case .liquidGlass: return glassTint
         case .aurora: return Color(red: 0.59, green: 0.92, blue: 0.88).opacity(0.25)
+        case .city: return Color(red: 0.16, green: 0.07, blue: 0.24)
         default: return nil
         }
     }
 
-    /// Northern Lights and Clawd move with the music.
-    private func listenIfNeeded() { MusicEars.shared.enabled = theme == .aurora || theme == .clawd }
+    /// Northern Lights, Neon Rain and Clawd move with the music.
+    private func listenIfNeeded() { MusicEars.shared.enabled = [.aurora, .city, .clawd].contains(theme) }
 
     static let glassPresets: [(name: String, hex: String)] = [
         ("Coral", "CF6B55"), ("Rose", "E84393"), ("Crimson", "C0392B"), ("Peach", "FAB1A0"),
@@ -250,6 +252,8 @@ struct ThemeBackground: View {
                     }
                 case .aurora:
                     NorthernLightsBackground()
+                case .city:
+                    NeonRainBackground()
                 case .clawd:
                     ClawdBackground()
                 }
@@ -315,7 +319,7 @@ private struct SurfaceBackground<S: Shape>: View {
             PixelCorners().fill(accent ? Color.clawdClay : Color.clawdSurface)
         case .oled:
             shape.fill(Color.white.opacity(0.08))
-        case .liquidGlass, .image, .video, .aurora:
+        case .liquidGlass, .image, .video, .aurora, .city:
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
                 shape.fill(Color.white.opacity(0.001))
